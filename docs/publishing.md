@@ -6,18 +6,20 @@ Nobody publishes from a laptop. Every release goes through CI.
 
 ```text
 change src/ → PR with a changeset → merge →
-CI green on main → Release (workflow_run of a push to main, same SHA) →
-every required check green (scan included) → build →
+Release (push to main) waits for every required check on that same SHA →
+build →
 changesets/action opens "Version Packages" PR (pushed as the GitHub App) →
 that PR runs its own CI → merge it →
 Release publishes → publish-smoke verifies the registry artifact
 ```
 
-The Release workflow runs only for a **push** whose CI succeeded, and checks out
-that exact commit. It then asserts that *every* context the ruleset requires is
-green on that commit — `scan` lives in a separate workflow and would otherwise
-finish after a publish. A `pull_request` event never triggers it (a fork branch
-called `main` would otherwise look identical to a push).
+The Release workflow runs on a **push** to `main` and then waits for *every*
+context the ruleset requires on that exact commit — `scan` lives in a separate
+workflow and would otherwise finish after a publish. This is deliberate: npm
+trusted publishing rejects `workflow_run` as a publishing trigger, so the CI
+verdict is enforced inside the push run instead of being read from the event.
+A `pull_request` event never triggers it (a fork branch called `main` would
+otherwise look identical to a push).
 
 1. Make your changes (component + tests + Ladle story).
 2. `pnpm changeset` — pick the bump:
@@ -43,9 +45,14 @@ called `main` would otherwise look identical to a push).
 
 ## Infrastructure notes
 
-- `NPM_TOKEN` secret (repo → Settings → Secrets → Actions): granular npm
-  token with packages read+write for the `@neuronection` org.
-  `GITHUB_TOKEN` is automatic — never create it as a secret (GitHub rejects
+- **Trusted publishing** (repo → npmjs.com → the package → Settings → Trusted
+  Publisher): provider GitHub, organization/user `neuronection`, repository
+  `assistant-ui`, workflow filename `release.yml`. No npm token exists in this
+  repository. The job mints a short-lived OIDC token (`id-token: write`) and
+  npm authorizes the publish from the workflow identity. npm expires an unused
+  trusted-publisher configuration after 48 hours, so configure it immediately
+  before a release, and publish something within that window.
+- `GITHUB_TOKEN` is automatic — never create it as a secret (GitHub rejects
   `GITHUB_`-prefixed names).
 - The org `neuronection` must exist on npmjs.com — a scoped package PUT
   404s when the scope/org doesn't exist.
@@ -55,14 +62,8 @@ called `main` would otherwise look identical to a push).
 - `pnpm/packageManager` in package.json pins pnpm for `pnpm/action-setup`.
 - Every workflow action is pinned to a commit SHA with its tag in a comment;
   Dependabot's `github-actions` update keeps the pins current. The gitleaks
-  tarball is checked against the release's `checksums.txt` before it runs, and
-  `npm-token-canary.yml` (weekly) fails when `NPM_TOKEN` expires or loses the
-  `@neuronection` scope, so a release is never the first to find out.
-- **Provenance** is attached: the Release job puts a shim first on `PATH` that
-  passes `--provenance` to the `pnpm publish` that `changeset publish` spawns.
-  pnpm honours provenance only as a CLI flag — `NPM_CONFIG_PROVENANCE` and
-  `.npmrc: provenance=true` are ignored, which is why 0.90.0 and 0.91.0 shipped
-  unsigned. `id-token: write` on the job supplies the OIDC identity.
+  tarball is checked against the release's `checksums.txt` before it runs.
+- **Provenance** is attached: the Release job puts a shim first on `PATH` that routes changesets' `pnpm publish` to `npm publish --provenance` (dropping the pnpm-only `--no-git-checks`). npm implements the trusted-publishing OIDC exchange; pnpm 11 does not (`NPM_ID_TOKEN` support starts in pnpm 12.12). `id-token: write` on the job supplies the identity, and there is no auth token in `.npmrc`. `setup-node` therefore does not use `registry-url`.
   Verify with
   `curl -s -o /dev/null -w '%{http_code}' https://registry.npmjs.org/-/npm/v1/attestations/@neuronection%2fassistant-ui@<version>`
   — it must be `200`, not `404`. The `publish-smoke` workflow asserts this.
@@ -197,6 +198,7 @@ hides a bug that will return during a release, when it costs a version.
 
 | Error | Meaning |
 |---|---|
-| `E404` on `PUT @neuronection/...` | npm org missing, or token lacks org access |
-| `E403` | Token exists but lacks publish rights for the scope |
+| `E404` on `PUT @neuronection/...` | npm org missing on npmjs.com |
+| `E403` / "not authorized" | the Trusted Publisher entry does not match `neuronection/assistant-ui` + `release.yml`, or the OIDC token's workflow does not match the configured file |
+| "Could not resolve OIDC" / no `ACTIONS_ID_TOKEN_REQUEST_URL` | `id-token: write` is missing on the job, or the trigger was changed back to `workflow_run` |
 | "GitHub Actions is not permitted to create or approve pull requests" | Enable the repo setting above, re-run |
