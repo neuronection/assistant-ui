@@ -3,14 +3,15 @@
 // vendored byte-identically into React, Astro and Electron packages.
 //
 //   findLocaleOption(catalog, code) -> exact variant, else base language, else null
-//   localeLabel(catalog, code, {style}) -> { text, ariaLabel, ... } | null
+//   localeLabel(catalog, code) -> { label, description, ariaLabel, ... } | null
 //
 // Label contract (plan 78, UX-1/UX-2):
-//   option   "[badge|flag] nativeName (English)"   — English omitted when equal
-//   trigger  "[badge|flag] nativeName"
-//   aria     "English — nativeName"
+//   label        "[badge|flag] nativeName"  — primary line
+//   description  English name, faint secondary line, "" when equal to native
+//   ariaLabel    "English — nativeName"
 // A badge (简/繁) takes precedence over a flag. Symbol is decorative; callers
 // must hide it from assistive technology (the aria label is complete).
+// Rendered by the existing Combobox (label + description), not a new component.
 
 function exact(entry) {
   return entry !== undefined;
