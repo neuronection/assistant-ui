@@ -10,6 +10,8 @@ export {
   type ThemeTokens,
 } from './tokens/tokens'
 
+export { findLocaleOption, localeLabel, localeOptions } from './lib/languages'
+
 export {
   FileCard,
   formatBytes,
