@@ -1,5 +1,16 @@
 # @neuronection/assistant-ui
 
+## 0.94.2
+
+### Patch Changes
+
+- [#178](https://github.com/neuronection/assistant-ui/pull/178) [`692e72d`](https://github.com/neuronection/assistant-ui/commit/692e72d589493c80eade8a4a4dd4b456bf765a38) Thanks [@constLiakos](https://github.com/constLiakos)! - No API change. Releases now publish with npm trusted publishing (OIDC): the
+  job uses a short-lived identity instead of the stored `NPM_TOKEN`, and the
+  publish is routed through `npm publish --provenance` because pnpm 11 does not
+  implement npm's OIDC exchange. The Release workflow triggers on a push to
+  `main` and gates on every required check for that commit, since npm rejects
+  `workflow_run` as a publishing trigger.
+
 ## 0.94.1
 
 ### Patch Changes
