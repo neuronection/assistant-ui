@@ -1,5 +1,11 @@
 # @neuronection/assistant-ui
 
+## 0.94.1
+
+### Patch Changes
+
+- [#176](https://github.com/neuronection/assistant-ui/pull/176) [`3b5eaae`](https://github.com/neuronection/assistant-ui/commit/3b5eaae62f616bb0e1fe7952d280d9d4fe45b9fc) Thanks [@constLiakos](https://github.com/constLiakos)! - Use the 🇨🇳 region flag for `zh-Hans` (plan 78, amended UX-1). The family ships only Simplified Chinese today, and a flag renders unchanged in every consumer, including the shared `Combobox`, where a script glyph cannot be chipped. The `badge` field and its precedence stay in the catalog and helper, unused, reserved for `zh-Hant` (`简`/`繁`).
+
 ## 0.94.0
 
 ### Minor Changes
