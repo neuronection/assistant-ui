@@ -102,6 +102,7 @@ export function localeOptions(codes?: string[]): ComboboxOption[] {
       value: label.code,
       label: label.label,
       ...(label.description ? { description: label.description } : {}),
+      ariaLabel: label.ariaLabel,
     })
   }
   return options

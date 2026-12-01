@@ -16,7 +16,7 @@ import { Combobox, ComboboxMulti, type ComboboxOption } from '@neuronection/assi
 
 | prop | type | default | notes |
 |---|---|---|---|
-| `options` | `ComboboxOption[]` | — | `{ value, label, description?, group?, badge?, disabled? }` |
+| `options` | `ComboboxOption[]` | — | `{ value, label, description?, group?, badge?, meta?, ariaLabel?, disabled? }` |
 | `value` | `string` | — | selected option value |
 | `onChange` | `(value: string) => void` | — | also fires `''` from the clear button |
 | `placeholder` | `string` | `'Select an option…'` | trigger text when empty |
@@ -53,6 +53,13 @@ summarizes `N selected`). Selecting an option does not close the panel.
   you own the list — debounce/fetch app-side and keep `loading` honest.
 - `group` renders group headers for consecutive equal values (sort by group
   yourself if you need ordered sections).
+- `ariaLabel` is an option's authoritative accessible name: it becomes the
+  row's `aria-label` and, once selected in single mode, the trigger's
+  `aria-label`. Use it when `label` starts with a decorative flag/badge so
+  assistive technology hears `Greek — Ελληνικά`, not the emoji. When absent,
+  names come from the visible text plus `label`/`placeholder` exactly as
+  before. `localeOptions()` from the `languages` subpath supplies
+  `English — nativeName` for every locale.
 
 ## labels & i18n
 
@@ -98,9 +105,11 @@ realistic — async search against an app endpoint:
 See [accessibility.md](../accessibility.md#composite-widgets): combobox +
 listbox + `option` roles, `aria-selected`, `aria-activedescendant`, groups,
 ArrowUp/Down/Home/End/Enter/Escape contract, disabled options skipped,
-Escape restores focus to the trigger, clear button empties. `ComboboxMulti`
-keeps the listbox open on Enter and announces the option count via a live
-region.
+Escape restores focus to the trigger, clear button empties. When an option
+carries `ariaLabel`, the row and the selected single-select trigger use it
+as the accessible name (asserted in `tests/combobox.test.tsx`).
+`ComboboxMulti` keeps the listbox open on Enter and announces the option
+count via a live region.
 
 ## related
 

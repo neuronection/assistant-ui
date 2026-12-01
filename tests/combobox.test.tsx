@@ -260,3 +260,53 @@ describe('allowCreate', () => {
     expect(onChange).toHaveBeenCalledWith(['rust'])
   })
 })
+
+describe('option ariaLabel', () => {
+  const localeOptions: ComboboxOption[] = [
+    {
+      value: 'el',
+      label: '🇬🇷 Ελληνικά',
+      description: 'Greek',
+      ariaLabel: 'Greek — Ελληνικά',
+    },
+    { value: 'en', label: '🇬🇧 English', ariaLabel: 'English' },
+  ]
+
+  it('sets the row accessible name and the selected-trigger name', async () => {
+    const user = userEvent.setup()
+    function LocaleDemo() {
+      const [value, setValue] = React.useState('')
+      return (
+        <Combobox
+          options={localeOptions}
+          value={value}
+          onChange={setValue}
+          label="Language"
+        />
+      )
+    }
+    render(<LocaleDemo />)
+    expect(screen.getByRole('combobox', { name: 'Language' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('combobox', { name: 'Language' }))
+    const greek = await screen.findByRole('option', { name: 'Greek — Ελληνικά' })
+    expect(greek).toHaveAttribute('aria-label', 'Greek — Ελληνικά')
+    expect(greek).toHaveTextContent('🇬🇷 Ελληνικά')
+
+    await user.click(greek)
+    expect(
+      screen.getByRole('combobox', { name: 'Greek — Ελληνικά' }),
+    ).toBeInTheDocument()
+  })
+
+  it('leaves names from label and text when ariaLabel is absent', async () => {
+    const user = userEvent.setup()
+    render(<Combobox options={options} value="claude" onChange={() => {}} label="Model" />)
+    expect(screen.getByRole('combobox', { name: 'Model' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('combobox', { name: 'Model' }))
+    expect(await screen.findByRole('option', { name: /Claude/ })).not.toHaveAttribute(
+      'aria-label',
+    )
+  })
+})

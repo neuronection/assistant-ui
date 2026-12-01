@@ -8,7 +8,8 @@
 // Label contract (plan 78, UX-1/UX-2):
 //   label        "[badge|flag] nativeName"  — primary line
 //   description  English name, faint secondary line, "" when equal to native
-//   ariaLabel    "English — nativeName"
+//   ariaLabel    "English — nativeName"; just the native name when the two
+//                are equal (e.g. English)
 // A badge (简/繁) takes precedence over a flag. Symbol is decorative; callers
 // must hide it from assistive technology (the aria label is complete).
 // Rendered by the existing Combobox (label + description), not a new component.

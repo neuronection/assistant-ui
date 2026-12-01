@@ -10,6 +10,7 @@ import {
   localeOptions,
   pickLanguages,
 } from '../src/lib/languages'
+import { localeLabel as localeLabelWithCatalog } from '../src/lib/locale-label.mjs'
 
 describe('languages', () => {
   it('has unique ISO 639-1 codes with names and endonyms', () => {
@@ -113,12 +114,27 @@ describe('locale labels (plan 78)', () => {
     expect(localeLabel('')).toBeNull()
   })
 
-  it('builds Combobox options with the primary label and English description', () => {
+  it('builds Combobox options with the label, description and aria label', () => {
     expect(localeOptions(['en', 'el', 'zh-Hans', 'pt-BR'])).toEqual([
-      { value: 'en', label: '🇬🇧 English' },
-      { value: 'el', label: '🇬🇷 Ελληνικά', description: 'Greek' },
-      { value: 'zh-Hans', label: '简 简体中文', description: 'Chinese (Simplified)' },
-      { value: 'pt-BR', label: '🇧🇷 português (Brasil)', description: 'Portuguese (Brazil)' },
+      { value: 'en', label: '🇬🇧 English', ariaLabel: 'English' },
+      {
+        value: 'el',
+        label: '🇬🇷 Ελληνικά',
+        description: 'Greek',
+        ariaLabel: 'Greek — Ελληνικά',
+      },
+      {
+        value: 'zh-Hans',
+        label: '简 简体中文',
+        description: 'Chinese (Simplified)',
+        ariaLabel: 'Chinese (Simplified) — 简体中文',
+      },
+      {
+        value: 'pt-BR',
+        label: '🇧🇷 português (Brasil)',
+        description: 'Portuguese (Brazil)',
+        ariaLabel: 'Portuguese (Brazil) — português (Brasil)',
+      },
     ])
   })
 
@@ -128,10 +144,23 @@ describe('locale labels (plan 78)', () => {
     expect(options.find((option) => option.value === 'en')).toEqual({
       value: 'en',
       label: '🇬🇧 English',
+      ariaLabel: 'English',
     })
     expect(localeOptions(['el', 'xx'])).toEqual([
-      { value: 'el', label: '🇬🇷 Ελληνικά', description: 'Greek' },
+      {
+        value: 'el',
+        label: '🇬🇷 Ελληνικά',
+        description: 'Greek',
+        ariaLabel: 'Greek — Ελληνικά',
+      },
     ])
   })
 
+  it('a badge beats a flag when both exist', () => {
+    const both = {
+      languages: [{ code: 'x', name: 'X', nativeName: 'Xx', flag: '🏳️', badge: '简' }],
+      variants: [],
+    }
+    expect(localeLabelWithCatalog(both, 'x')?.label).toBe('简 Xx')
+  })
 })

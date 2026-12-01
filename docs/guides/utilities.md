@@ -73,8 +73,10 @@ localeLabel('en')?.description             // '' (duplicate omitted)
 - `description`: the English name for a faint second line
   (`Greek`, `Chinese (Simplified)`); `''` when it equals the native name
   (`en` → `🇬🇧 English` + no second line).
-- `ariaLabel`: `English — nativeName`; the badge/flag is decorative and
-  must be rendered `aria-hidden`.
+- `ariaLabel`: `English — nativeName`, or just the native name when the
+  two are equal (`en` → `English`). The badge/flag is decorative and must
+  be rendered `aria-hidden`; with `Combobox` pass `ariaLabel` on the option
+  so it is authoritative for assistive technology.
 - a badge (`简`/`繁`) takes precedence over a flag.
 - an unknown code returns `null`; the helper **never selects a language**
   (detection/fallback belongs to the app registry, UX-3).
@@ -88,9 +90,10 @@ fallback). Same slice-and-app-side-labels rules as countries.
 
 `localeOptions(codes?)` returns ready-made
 [`ComboboxOption`](../components/combobox.md)s — `value` is the catalog
-code, `label` the primary line, `description` the English name (omitted
-when equal, so `en` has no second line). Pass an ordered code slice; with
-no argument it uses the base `LANGUAGES` list:
+code, `label` the primary line (`🇬🇷 Ελληνικά`), `description` the English
+name (omitted when equal, so `en` has no second line) and `ariaLabel`
+(`Greek — Ελληνικά`). Pass an ordered code slice; with no argument it uses
+the base `LANGUAGES` list:
 
 ```tsx
 import { Combobox } from '@neuronection/assistant-ui/combobox'
@@ -105,9 +108,12 @@ import { localeOptions } from '@neuronection/assistant-ui/languages'
 />
 ```
 
-The same `Combobox` serves the header menu and the settings field in every
-React surface; exact variants (`zh-Hans`, `pt-BR`) are supplied by the
-host's shipped-locale slice.
+The flag/badge in `label` is decorative; `ariaLabel` is authoritative for
+assistive technology. `Combobox` applies each option's `ariaLabel` to its
+row and, once selected, to the single-select trigger — so the emoji is not
+announced. The same `Combobox` serves the header menu and the settings
+field in every React surface; exact variants (`zh-Hans`, `pt-BR`) are
+supplied by the host's shipped-locale slice.
 
 ## fuzzy search (`searchScore`, `fuzzyScore`)
 
