@@ -33,24 +33,87 @@ package.
 
 ## languages (`@neuronection/assistant-ui/languages`)
 
-Source: `src/lib/languages.ts`. An ISO 639-1 superset of every family
-list (43 entries) as `LanguageOption { code, name, nativeName, flag? }`
-— all three Norwegian codes (`nb`/`nn`/`no`), `el`/`he`/`id` (not the
-legacy `gr`/`iw`/`in`), `nativeName` is the endonym (picker label
-default; flags on languages are a UX choice, omitted where no country
-maps cleanly).
+Source: `src/lib/languages.ts` (generated data:
+`src/lib/catalogs/languages.generated.ts`, written from
+`src/lib/catalogs/languages.json` by
+`scripts/generate-languages-ts.mjs`; `pnpm verify` runs `--check` so the
+two cannot drift). `LANGUAGES` is an ISO 639-1 superset of every family
+list (43 entries) as `LanguageOption { code, name, nativeName, flag?,
+badge? }` — all three Norwegian codes (`nb`/`nn`/`no`), `el`/`he`/`id`
+(not the legacy `gr`/`iw`/`in`), `nativeName` is the endonym (picker
+label default; flags on languages are a UX choice, omitted where no
+country maps cleanly).
+
+Exact locale variants live beside the base list in the vendored catalog
+(`variants`): `zh-Hans` (`简体中文`, badge `简`) and `pt-BR`
+(`português (Brasil)`, flag 🇧🇷). They are deliberately **not** in
+`LANGUAGES`, so content-language slices and the base-code invariant stay
+intact.
 
 ```ts
 import {
-  LANGUAGES, findLanguage, pickLanguages, languageDisplayName,
+  LANGUAGES, findLanguage, findLocaleOption, localeLabel, localeOptions,
+  pickLanguages, languageDisplayName,
 } from '@neuronection/assistant-ui/languages'
 
-findLanguage('pt-BR')?.nativeName          // 'português' (locale-tag aware)
+findLanguage('pt-BR')?.nativeName          // 'português' (base-only)
+findLocaleOption('pt-BR')?.nativeName      // 'português (Brasil)' (exact first)
+localeLabel('zh-Hans')?.label              // '简 简体中文'
+localeLabel('zh-Hans')?.description        // 'Chinese (Simplified)'
+localeLabel('en')?.description             // '' (duplicate omitted)
 ```
 
+### label contract (plan 78 UX-1/UX-2)
+
+`localeLabel(code)` is the one label helper for React, Astro and Electron
+(vendored pure `.mjs`; the catalog is an argument):
+
+- `label`: `[badge|flag] nativeName` — the primary line for both the
+  trigger and the option (`🇬🇷 Ελληνικά`, `简 简体中文`).
+- `description`: the English name for a faint second line
+  (`Greek`, `Chinese (Simplified)`); `''` when it equals the native name
+  (`en` → `🇬🇧 English` + no second line).
+- `ariaLabel`: `English — nativeName`, or just the native name when the
+  two are equal (`en` → `English`). The badge/flag is decorative and must
+  be rendered `aria-hidden`; with `Combobox` pass `ariaLabel` on the option
+  so it is authoritative for assistive technology.
+- a badge (`简`/`繁`) takes precedence over a flag.
+- an unknown code returns `null`; the helper **never selects a language**
+  (detection/fallback belongs to the app registry, UX-3).
+
 `findLanguage` trims and collapses locale tags to their base language;
+`findLocaleOption` tries the exact variant first, then the base;
 `languageDisplayName` mirrors `countryDisplayName` (Intl first, catalog
 fallback). Same slice-and-app-side-labels rules as countries.
+
+### pickers (`localeOptions` + `Combobox`)
+
+`localeOptions(codes?)` returns ready-made
+[`ComboboxOption`](../components/combobox.md)s — `value` is the catalog
+code, `label` the primary line (`🇬🇷 Ελληνικά`), `description` the English
+name (omitted when equal, so `en` has no second line) and `ariaLabel`
+(`Greek — Ελληνικά`). Pass an ordered code slice; with no argument it uses
+the base `LANGUAGES` list:
+
+```tsx
+import { Combobox } from '@neuronection/assistant-ui/combobox'
+import { localeOptions } from '@neuronection/assistant-ui/languages'
+
+<Combobox
+  options={localeOptions(['en', 'el', 'zh-Hans', 'pt-BR'])}
+  value={locale}
+  onChange={setLocale}
+  label={t('settings.language')}
+  searchLabel={t('common.search')}
+/>
+```
+
+The flag/badge in `label` is decorative; `ariaLabel` is authoritative for
+assistive technology. `Combobox` applies each option's `ariaLabel` to its
+row and, once selected, to the single-select trigger — so the emoji is not
+announced. The same `Combobox` serves the header menu and the settings
+field in every React surface; exact variants (`zh-Hans`, `pt-BR`) are
+supplied by the host's shipped-locale slice.
 
 ## fuzzy search (`searchScore`, `fuzzyScore`)
 

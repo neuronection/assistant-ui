@@ -11,6 +11,16 @@ export {
 } from './tokens/tokens'
 
 export {
+  findLocaleOption,
+  localeLabel,
+  localeOptions,
+  type CatalogLanguage,
+  type LanguageCatalog,
+  type LanguageOption,
+  type LocaleLabel,
+} from './lib/languages'
+
+export {
   FileCard,
   formatBytes,
   type FileCardProps,

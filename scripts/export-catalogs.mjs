@@ -4,27 +4,26 @@
 // templates/data/catalogs/ and in consuming repos; drift-checked by
 // the dev repo's verify-wiring.sh).
 //
+// `languages` is vendored JSON (plan 78) — copy it verbatim so the
+// template keeps its exact `variants`; `countries` is still derived from
+// the erasable-syntax TypeScript catalog.
+//
 // Usage: node scripts/export-catalogs.mjs [--out DIR]
-// Requires Node >= 22.18 (native TS type stripping) — the sources are
-// erasable-syntax-only. Bump TEMPLATE_VERSION when catalog data changes
-// and copy the output into the dev repo in the same change.
-import { mkdirSync, writeFileSync } from 'node:fs'
+// Requires Node >= 22.18 (native TS type stripping) for countries.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const TEMPLATE_VERSION = 1
+const COUNTRIES_TEMPLATE_VERSION = 1
 
 const outDir = resolve(process.argv.includes('--out') ? process.argv[process.argv.indexOf('--out') + 1] : 'catalogs-export')
 
 const { COUNTRIES } = await import('../src/lib/countries.ts')
-const { LANGUAGES } = await import('../src/lib/languages.ts')
+const languagesSource = new URL('../src/lib/catalogs/languages.json', import.meta.url)
 
 mkdirSync(outDir, { recursive: true })
 writeFileSync(
   resolve(outDir, 'countries.json'),
-  `${JSON.stringify({ templateVersion: TEMPLATE_VERSION, countries: COUNTRIES }, null, 2)}\n`,
+  `${JSON.stringify({ templateVersion: COUNTRIES_TEMPLATE_VERSION, countries: COUNTRIES }, null, 2)}\n`,
 )
-writeFileSync(
-  resolve(outDir, 'languages.json'),
-  `${JSON.stringify({ templateVersion: TEMPLATE_VERSION, languages: LANGUAGES }, null, 2)}\n`,
-)
-console.log(`exported ${COUNTRIES.length} countries + ${LANGUAGES.length} languages to ${outDir} (TEMPLATE_VERSION ${TEMPLATE_VERSION})`)
+writeFileSync(resolve(outDir, 'languages.json'), readFileSync(languagesSource, 'utf8'))
+console.log(`exported ${COUNTRIES.length} countries + the vendored languages catalog to ${outDir}`)

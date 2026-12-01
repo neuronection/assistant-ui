@@ -13,6 +13,10 @@ export interface ComboboxOption {
   badge?: string
   /** Trailing secondary text, e.g. an effective price or origin. */
   meta?: string
+  /** Accessible name for the row (and, once selected, the single-select
+   * trigger). Use when `label` starts with a decorative flag/badge so AT
+   * does not announce the symbol; absent keeps the visible text. */
+  ariaLabel?: string
   disabled?: boolean
 }
 
@@ -106,6 +110,7 @@ function ComboboxList({
         key={`${option.value}-${index}`}
         id={`${id}-opt-${index}`}
         role="option"
+        aria-label={option.ariaLabel}
         aria-selected={isSelected}
         aria-disabled={option.disabled || undefined}
         data-state={isSelected ? 'checked' : 'unchecked'}
@@ -377,6 +382,9 @@ export const Combobox = React.forwardRef<HTMLButtonElement, ComboboxProps>(funct
   const created = allowCreate ? createOption(options, search, createLabel) : null
   const panelOptions = created ? [...filtered, created] : filtered
   const selectedOption = options.find((option) => option.value === value)
+  const triggerLabel =
+    selectedOption?.ariaLabel ??
+    (typeof label === 'string' ? label : placeholder)
 
   const handleOpenChange = (next: boolean) => {
     setOpen(next)
@@ -405,7 +413,7 @@ export const Combobox = React.forwardRef<HTMLButtonElement, ComboboxProps>(funct
               id={id}
               data-as="combobox"
               role="combobox"
-              aria-label={typeof label === 'string' ? label : placeholder}
+              aria-label={triggerLabel}
               aria-haspopup="listbox"
               aria-controls={open ? listId : undefined}
               aria-invalid={error ? true : undefined}
