@@ -68,7 +68,8 @@ describe('locale labels (plan 78)', () => {
 
     const simplified = findLocaleOption('zh-Hans')
     expect(simplified?.code).toBe('zh-Hans')
-    expect(simplified?.badge).toBe('简')
+    expect(simplified?.flag).toBe('🇨🇳')
+    expect(simplified?.badge).toBeUndefined()
     expect(simplified?.base).toBe('zh')
 
     expect(findLocaleOption('zh-CN')?.code).toBe('zh')
@@ -94,12 +95,12 @@ describe('locale labels (plan 78)', () => {
     })
 
     expect(localeLabel('zh-Hans')).toMatchObject({
-      label: '简 简体中文',
+      label: '🇨🇳 简体中文',
       description: 'Chinese (Simplified)',
       ariaLabel: 'Chinese (Simplified) — 简体中文',
-      badge: '简',
+      flag: '🇨🇳',
     })
-    expect(localeLabel('zh-Hans')?.flag).toBeUndefined()
+    expect(localeLabel('zh-Hans')?.badge).toBeUndefined()
 
     expect(localeLabel('pt-BR')).toMatchObject({
       label: '🇧🇷 português (Brasil)',
@@ -125,7 +126,7 @@ describe('locale labels (plan 78)', () => {
       },
       {
         value: 'zh-Hans',
-        label: '简 简体中文',
+        label: '🇨🇳 简体中文',
         description: 'Chinese (Simplified)',
         ariaLabel: 'Chinese (Simplified) — 简体中文',
       },

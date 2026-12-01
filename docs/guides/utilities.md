@@ -45,7 +45,7 @@ label default; flags on languages are a UX choice, omitted where no
 country maps cleanly).
 
 Exact locale variants live beside the base list in the vendored catalog
-(`variants`): `zh-Hans` (`简体中文`, badge `简`) and `pt-BR`
+(`variants`): `zh-Hans` (`简体中文`, 🇨🇳) and `pt-BR`
 (`português (Brasil)`, flag 🇧🇷). They are deliberately **not** in
 `LANGUAGES`, so content-language slices and the base-code invariant stay
 intact.
@@ -58,7 +58,7 @@ import {
 
 findLanguage('pt-BR')?.nativeName          // 'português' (base-only)
 findLocaleOption('pt-BR')?.nativeName      // 'português (Brasil)' (exact first)
-localeLabel('zh-Hans')?.label              // '简 简体中文'
+localeLabel('zh-Hans')?.label              // '🇨🇳 简体中文'
 localeLabel('zh-Hans')?.description        // 'Chinese (Simplified)'
 localeLabel('en')?.description             // '' (duplicate omitted)
 ```
@@ -69,7 +69,7 @@ localeLabel('en')?.description             // '' (duplicate omitted)
 (vendored pure `.mjs`; the catalog is an argument):
 
 - `label`: `[badge|flag] nativeName` — the primary line for both the
-  trigger and the option (`🇬🇷 Ελληνικά`, `简 简体中文`).
+  trigger and the option (`🇬🇷 Ελληνικά`, `🇨🇳 简体中文`).
 - `description`: the English name for a faint second line
   (`Greek`, `Chinese (Simplified)`); `''` when it equals the native name
   (`en` → `🇬🇧 English` + no second line).
@@ -77,7 +77,7 @@ localeLabel('en')?.description             // '' (duplicate omitted)
   two are equal (`en` → `English`). The badge/flag is decorative and must
   be rendered `aria-hidden`; with `Combobox` pass `ariaLabel` on the option
   so it is authoritative for assistive technology.
-- a badge (`简`/`繁`) takes precedence over a flag.
+- a badge (`简`/`繁`, reserved for a future `zh-Hant`) takes precedence over a flag.
 - an unknown code returns `null`; the helper **never selects a language**
   (detection/fallback belongs to the app registry, UX-3).
 
