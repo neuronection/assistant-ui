@@ -63,7 +63,7 @@ localeLabel('zh-Hans')?.description        // 'Chinese (Simplified)'
 localeLabel('en')?.description             // '' (duplicate omitted)
 ```
 
-### label contract (plan 78 UX-1/UX-2)
+### Label contract
 
 `localeLabel(code)` is the one label helper for React, Astro and Electron
 (vendored pure `.mjs`; the catalog is an argument):
