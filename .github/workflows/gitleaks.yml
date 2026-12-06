@@ -20,15 +20,18 @@ jobs:
       - name: Run gitleaks (working tree + full history)
         run: |
           set -euo pipefail
-          version=8.30.1
-          base="https://github.com/gitleaks/gitleaks/releases/download/v${version}"
-          archive="gitleaks_${version}_linux_x64.tar.gz"
-          curl -fsSL "${base}/${archive}" -o "${archive}"
-          curl -fsSL "${base}/gitleaks_${version}_checksums.txt" -o gitleaks-checksums.txt
-          # A third-party binary is executed here: verify the published digest.
-          # (Keep the archive's real name: sha256sum -c looks for that filename.)
-          grep " ${archive}\$" gitleaks-checksums.txt | sha256sum -c -
-          tar -xzf "${archive}" gitleaks
+          eval "$(python3 - <<'PY'
+          import json, shlex
+          p = json.load(open(".github/gitleaks-pin.json"))
+          for key in ("version", "url", "sha256"):
+              print(f"GITLEAKS_{key.upper()}={shlex.quote(p[key])}")
+          PY
+          )"
+          # The vendored pin is the single source for the URL and SHA-256;
+          # refuse to extract a tarball that does not match.
+          curl -fsSL "$GITLEAKS_URL" -o gitleaks.tgz
+          echo "$GITLEAKS_SHA256  gitleaks.tgz" | sha256sum -c -
+          tar -xzf gitleaks.tgz gitleaks
           ./gitleaks detect --source . --redact -v
 
   # Compatibility shim: branch protection still requires the `scan` context.
