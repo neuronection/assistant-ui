@@ -44,14 +44,3 @@ jobs:
           echo "$GITLEAKS_SHA256  gitleaks.tgz" | sha256sum -c -
           tar -xzf gitleaks.tgz gitleaks
           ./gitleaks detect --source . --redact -v
-
-  # Compatibility shim: branch protection still requires the `scan` context.
-  # It depends on `gitleaks`, so a failed real scan leaves this check skipped
-  # (not successful) and the required check keeps the merge blocked.
-  scan:
-    name: scan
-    needs: gitleaks
-    runs-on: ubuntu-latest
-    steps:
-      - name: Compatibility shim for the required scan context
-        run: echo "Deprecated context; the real scan runs in the gitleaks job."
