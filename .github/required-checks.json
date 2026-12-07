@@ -3,7 +3,6 @@
   "contexts": [
     "build",
     "lint",
-    "scan",
     "smoke (react18-tailwind3)",
     "smoke (react19-tailwind4)",
     "stories",
