@@ -900,6 +900,12 @@ export {
   type AuthGateStatus,
 } from './components/auth-gate'
 export {
+  AuthShell,
+  type AuthShellLanguage,
+  type AuthShellLink,
+  type AuthShellProps,
+} from './components/auth-shell'
+export {
   ChatTraceMeta,
   type ChatTraceMetaProps,
 } from './components/chat-trace-meta'

@@ -10,6 +10,7 @@ export const entry: Record<string, string> = {
   'admin-user-table': 'src/components/admin-user-table/index.ts',
   'instance-mode-control': 'src/components/instance-mode-control/index.ts',
   'auth-gate': 'src/components/auth-gate/index.ts',
+  'auth-shell': 'src/components/auth-shell/index.ts',
   'ai-button': 'src/components/ai-button/index.ts',
   'ai-magic-fill': 'src/components/ai-magic-fill/index.ts',
   'badge': 'src/components/badge/index.ts',

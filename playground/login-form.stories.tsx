@@ -1,14 +1,29 @@
 import { useState } from 'react'
 
+import { AuthShell } from '../src/components/auth-shell'
 import { LoginForm } from '../src/components/login-form/LoginForm'
 
 function Shell({ children }: { children: React.ReactNode }) {
+  const [language, setLanguage] = useState('en')
   return (
-    <div className="flex min-h-screen w-full items-center justify-center bg-[var(--as-secondary)] p-4">
-      <div className="w-full max-w-sm space-y-4 rounded-[var(--as-radius-lg)] border border-[var(--as-border)] bg-[var(--as-surface)] p-6 shadow-lg">
+    <AuthShell
+      appName="Neuronection"
+      tagline="A family of local-first assistants"
+      homeHref="https://neuronection.com"
+      homeLabel="Neuronection home"
+      language={language}
+      onLanguageChange={setLanguage}
+      languages={[
+        { id: 'en', label: 'English', ariaLabel: 'English' },
+        { id: 'el', label: 'Ελληνικά', flag: '🇬🇷', description: 'Greek', ariaLabel: 'Greek — Ελληνικά' },
+      ]}
+      version="1.0.0"
+      footerNote="A Neuronection product"
+    >
+      <div className="w-full space-y-4 rounded-[var(--as-radius-lg)] border border-[var(--as-border)] bg-[var(--as-surface)] p-6 shadow-lg">
         {children}
       </div>
-    </div>
+    </AuthShell>
   )
 }
 
