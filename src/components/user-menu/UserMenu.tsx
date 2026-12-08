@@ -30,7 +30,16 @@ export interface UserMenuUser {
 
 export interface UserMenuLanguage {
   id: string
+  /** Primary line. Pass the native name (optionally with a symbol) — see `flag`/`badge`. */
   label: string
+  /** Decorative flag emoji; omitted when the label already carries a symbol. */
+  flag?: string
+  /** Decorative script badge (`简`/`繁`); takes precedence over `flag`. */
+  badge?: string
+  /** Faint secondary line (the English name in the family contract). */
+  description?: string
+  /** Complete accessible name (`English — native`); the decorative symbol is hidden. */
+  ariaLabel?: string
 }
 
 export interface UserMenuStatus {
@@ -359,15 +368,33 @@ export const UserMenu = React.forwardRef<HTMLDivElement, UserMenuProps>(
                     </span>
                   </MenuSubTrigger>
                   <MenuSubContent>
-                    {languageRows.map((lang) => (
-                      <MenuCheckboxItem
-                        key={`lang-${lang.id}`}
-                        checked={language === lang.id}
-                        onSelect={() => onLanguageChange?.(lang.id)}
-                      >
-                        {lang.label}
-                      </MenuCheckboxItem>
-                    ))}
+                    {languageRows.map((lang) => {
+                      const symbol = lang.badge ?? lang.flag
+                      return (
+                        <MenuCheckboxItem
+                          key={`lang-${lang.id}`}
+                          checked={language === lang.id}
+                          aria-label={lang.ariaLabel}
+                          onSelect={() => onLanguageChange?.(lang.id)}
+                        >
+                          <span className="flex min-w-0 flex-col">
+                            <span className="flex min-w-0 items-center gap-1.5">
+                              {symbol ? (
+                                <span aria-hidden className="shrink-0">
+                                  {symbol}
+                                </span>
+                              ) : null}
+                              <span className="truncate">{lang.label}</span>
+                            </span>
+                            {lang.description ? (
+                              <span className="truncate text-xs text-[var(--as-muted-fg)]">
+                                {lang.description}
+                              </span>
+                            ) : null}
+                          </span>
+                        </MenuCheckboxItem>
+                      )
+                    })}
                   </MenuSubContent>
                 </MenuSub>
               ) : null}

@@ -238,6 +238,26 @@ describe('UserMenu', () => {
     expect(onLanguageChange).toHaveBeenCalledWith('el')
   })
 
+  it('renders rich language rows with a decorative symbol, faint English line and complete accessible name', async () => {
+    render(
+      <Demo
+        language="el"
+        onLanguageChange={vi.fn()}
+        languages={[
+          { id: 'el', label: 'Ελληνικά', flag: '🇬🇷', description: 'Greek', ariaLabel: 'Greek — Ελληνικά' },
+          { id: 'en', label: 'English', ariaLabel: 'English' },
+        ]}
+      />,
+    )
+    await openMenu()
+    await userEvent.setup().click(screen.getByRole('menuitem', { name: /Language/ }))
+    const greek = screen.getByRole('menuitemcheckbox', { name: 'Greek — Ελληνικά' })
+    expect(greek).toHaveTextContent('Ελληνικά')
+    expect(greek).toHaveTextContent('Greek')
+    expect(greek.querySelector('[aria-hidden="true"]')).toHaveTextContent('🇬🇷')
+    expect(screen.getByRole('menuitemcheckbox', { name: 'English' })).not.toHaveTextContent('Greek')
+  })
+
   it('renders the logout row with the given label and danger tone', async () => {
     const onLogout = vi.fn()
     render(<Demo onLogout={onLogout} logoutLabel="Log out" items={[]} />)

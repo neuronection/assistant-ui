@@ -29,7 +29,7 @@ import { UserMenu, type UserMenuItem } from '@neuronection/assistant-ui/user-men
 | `themeLayout` | `'auto' \| 'submenu' \| 'inline'` | `'auto'` | `auto`: checkable **Theme submenu** (trigger shows the active theme) when all three labels are present, inline checkable rows otherwise; `submenu`/`inline` force the layout regardless of label count |
 | `language` | `string` | — | controlled language id |
 | `onLanguageChange` | `(id: string) => void` | — | fires with the picked language id |
-| `languages` | `{ id, label }[]` | — | rendered as checkable rows in a **Language submenu** (Languages ▸) when `language`/`onLanguageChange` are set |
+| `languages` | `UserMenuLanguage[]` = `{ id, label, flag?, badge?, description?, ariaLabel? }` | — | rendered as checkable rows in a **Language submenu** (Languages ▸) when `language`/`onLanguageChange` are set. `flag`/`badge` are decorative (badge wins); `description` is the faint English line; `ariaLabel` is the complete accessible name (`English — native`). Pass `label` without a symbol when using `flag`/`badge`. |
 | `onLogout` | `() => void` | — | renders the danger logout row when set |
 | `logoutLabel` | `string` | `'Log out'` | logout row text |
 | `align` | `'start' \| 'end'` | `'end'` | panel alignment |
