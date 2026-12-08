@@ -1,5 +1,15 @@
 # @neuronection/assistant-ui
 
+## 0.95.0
+
+### Minor Changes
+
+- [#188](https://github.com/neuronection/assistant-ui/pull/188) [`f61d83e`](https://github.com/neuronection/assistant-ui/commit/f61d83e66da992f00e76dc822dde2eba69de665f) Thanks [@constLiakos](https://github.com/constLiakos)! - UserMenu language rows accept optional `flag`, `badge`, `description` and
+  `ariaLabel`. The family language menu can now render the family label
+  contract — decorative flag/badge, native primary line, faint English
+  secondary line and a complete accessible name — instead of a bare
+  `{ id, label }` row.
+
 ## 0.94.2
 
 ### Patch Changes
