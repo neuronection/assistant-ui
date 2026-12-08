@@ -43,6 +43,10 @@
       "types": "./dist/auth-gate.d.ts",
       "import": "./dist/auth-gate.js"
     },
+    "./auth-shell": {
+      "types": "./dist/auth-shell.d.ts",
+      "import": "./dist/auth-shell.js"
+    },
     "./ai-actions-dropdown": {
       "types": "./dist/ai-actions-dropdown.d.ts",
       "import": "./dist/ai-actions-dropdown.js"
