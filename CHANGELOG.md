@@ -1,5 +1,14 @@
 # @neuronection/assistant-ui
 
+## 0.96.0
+
+### Minor Changes
+
+- [#190](https://github.com/neuronection/assistant-ui/pull/190) [`e0d30c9`](https://github.com/neuronection/assistant-ui/commit/e0d30c96a9d5b433297036f3f5b1a13d4285288a) Thanks [@constLiakos](https://github.com/constLiakos)! - Adds `AuthShell`, a compact presentational shell for login, register and setup
+  surfaces: brand header, controlled interface-language picker, a link back to
+  the main site, centered content and a footer with links/version. No full app
+  navigation before authentication.
+
 ## 0.95.0
 
 ### Minor Changes
