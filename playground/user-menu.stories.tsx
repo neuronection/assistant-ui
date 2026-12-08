@@ -97,8 +97,8 @@ export const IdentityDropdownStory = () => {
       language={lang}
       onLanguageChange={setLang}
       languages={[
-        { id: 'en', label: 'English' },
-        { id: 'el', label: 'Ελληνικά' },
+        { id: 'en', label: 'English', ariaLabel: 'English' },
+        { id: 'el', label: 'Ελληνικά', description: 'Greek', ariaLabel: 'Greek — Ελληνικά' },
       ]}
       items={[
         { id: 'profile', label: 'My Profile', icon: UserRound },
