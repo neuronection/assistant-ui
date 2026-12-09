@@ -1,5 +1,11 @@
 # @neuronection/assistant-ui
 
+## 0.96.1
+
+### Patch Changes
+
+- [`6b8d286`](https://github.com/neuronection/assistant-ui/commit/6b8d2869928d02d134bbb8602544303bb1576504) Thanks [@constLiakos](https://github.com/constLiakos)! - PanelModal: use an auto flex basis for the body. Inside the content-sized dialog, WebKit (pywebview on Linux) collapsed the zero-basis body to 0px, so popups rendered only their header and footer.
+
 ## 0.96.0
 
 ### Minor Changes
