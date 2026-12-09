@@ -125,8 +125,12 @@ export const PanelModal = React.forwardRef<
             </div>
           )}
           <div
+            data-as="panel-modal-body"
             className={cn(
-              'min-h-0 flex-1',
+              // flex-auto (1 1 auto), not flex-1 (1 1 0%): inside the
+              // content-sized dialog WebKit collapses a zero flex-basis body
+              // to 0px, so only the header/footer rendered in pywebview.
+              'min-h-0 flex-auto',
               bodyFill && 'flex flex-col overflow-hidden',
               bodyClassName ?? bodyPadding,
             )}

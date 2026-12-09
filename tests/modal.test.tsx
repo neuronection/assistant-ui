@@ -204,7 +204,8 @@ describe('PanelModal', () => {
     )
     await screen.findByRole('dialog')
     const body = screen.getByTestId('child').parentElement!
-    expect(body).toHaveClass('min-h-0', 'flex-1', 'flex', 'flex-col', 'overflow-hidden', 'p-0')
+    expect(body).toHaveClass('min-h-0', 'flex-auto', 'flex', 'flex-col', 'overflow-hidden', 'p-0')
+    expect(body).not.toHaveClass('flex-1')
     expect(body).not.toHaveClass('pt-10')
     expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
   })
