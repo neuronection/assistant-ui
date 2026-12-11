@@ -23,6 +23,8 @@ import { SettingsShell, type SettingsNavItem } from '@neuronection/assistant-ui/
 | `children` | `ReactNode` | — | content pane (3 of 4 columns in rail mode) |
 | `className` | `string` | — | on the outer shell (the size container; the grid lives in component CSS) |
 | `navClassName` | `string` | — | on the nav card (e.g. sticky offset) |
+| `navAriaLabel` | `string` | `'Settings sections'` | accessible name of the `<nav>`; pass the app-localized string |
+| `navTestId` | `string` | — | test hook for the `<nav>` element |
 
 `trailing` is a ReactNode rendered at the entry's trailing edge — use it for
 status dots, counts or badges that belong to the nav entry itself rather
@@ -64,8 +66,9 @@ switching is app-side (`active === 'models' ? <ModelsTab/> : …`).
 
 ## labels & i18n
 
-`header.title` and nav labels/descriptions are app strings; the nav has a
-fixed `aria-label="Settings sections"`.
+`header.title`, nav labels/descriptions and `navAriaLabel` are app strings; the
+nav defaults to the English `aria-label="Settings sections"` — pass a
+translated `navAriaLabel` when the app localizes its chrome.
 
 ## examples
 
@@ -119,10 +122,11 @@ sectioned (career's settings rail shape):
 ## accessibility
 
 See [accessibility.md](../accessibility.md#navigation--structure):
-`<nav aria-label="Settings sections">`, active entry `aria-current="page"`,
-nav entries are native buttons. Section labels are `role="presentation"`
-dividers (same as `SidebarNav`) — they do not introduce list semantics;
-the entries' own names carry the structure.
+`<nav aria-label>` (default `"Settings sections"`, override with
+`navAriaLabel`), active entry `aria-current="page"`, nav entries are native
+buttons. Section labels are `role="presentation"` dividers (same as
+`SidebarNav`) — they do not introduce list semantics; the entries' own names
+carry the structure.
 
 ## related
 

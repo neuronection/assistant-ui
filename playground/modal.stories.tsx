@@ -84,3 +84,30 @@ export const Confirmation = () => {
     </>
   )
 }
+
+export const TypedEcho = () => {
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button variant="destructive" onClick={() => setOpen(true)}>
+        Delete workspace
+      </Button>
+      <ConfirmationModal
+        open={open}
+        onOpenChange={setOpen}
+        onConfirm={() => setOpen(false)}
+        title="Delete workspace?"
+        description="This erases every resource in the workspace."
+        confirmLabel="Delete workspace"
+        destructive
+        typedEcho={{
+          label: 'Type the workspace name to confirm',
+          inputLabel: 'Workspace name',
+          expected: 'acme',
+          hint: 'The server expects “acme”.',
+          mismatchLabel: 'The name does not match.',
+        }}
+      />
+    </>
+  )
+}

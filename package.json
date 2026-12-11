@@ -31,6 +31,14 @@
       "types": "./dist/account-session-list.d.ts",
       "import": "./dist/account-session-list.js"
     },
+    "./admin-resource-editor": {
+      "types": "./dist/admin-resource-editor.d.ts",
+      "import": "./dist/admin-resource-editor.js"
+    },
+    "./admin-resource-table": {
+      "types": "./dist/admin-resource-table.d.ts",
+      "import": "./dist/admin-resource-table.js"
+    },
     "./admin-user-table": {
       "types": "./dist/admin-user-table.d.ts",
       "import": "./dist/admin-user-table.js"
@@ -383,6 +391,18 @@
       "types": "./dist/profile-switcher.d.ts",
       "import": "./dist/profile-switcher.js"
     },
+    "./persona-switcher": {
+      "types": "./dist/persona-switcher.d.ts",
+      "import": "./dist/persona-switcher.js"
+    },
+    "./template-prompt-field": {
+      "types": "./dist/template-prompt-field.d.ts",
+      "import": "./dist/template-prompt-field.js"
+    },
+    "./tool-access-matrix": {
+      "types": "./dist/tool-access-matrix.d.ts",
+      "import": "./dist/tool-access-matrix.js"
+    },
     "./provider-form": {
       "types": "./dist/provider-form.d.ts",
       "import": "./dist/provider-form.js"
@@ -486,6 +506,10 @@
     "./text-diff-view": {
       "types": "./dist/text-diff-view.d.ts",
       "import": "./dist/text-diff-view.js"
+    },
+    "./settings-page-header": {
+      "types": "./dist/settings-page-header.d.ts",
+      "import": "./dist/settings-page-header.js"
     },
     "./settings-shell": {
       "types": "./dist/settings-shell.d.ts",

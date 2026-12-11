@@ -23,6 +23,8 @@ export interface SettingsShellProps {
   children: React.ReactNode
   className?: string
   navClassName?: string
+  /** Accessible name of the settings navigation (app-localized). */
+  navAriaLabel?: string
   /** Test hook: data-testid for the `<nav>` element. */
   navTestId?: string
 }
@@ -40,7 +42,17 @@ export interface SettingsShellProps {
  */
 export const SettingsShell = React.forwardRef<HTMLDivElement, SettingsShellProps>(
   function SettingsShell(
-    { nav, active, onNavigate, header, children, className, navClassName, navTestId },
+    {
+      nav,
+      active,
+      onNavigate,
+      header,
+      children,
+      className,
+      navClassName,
+      navAriaLabel = 'Settings sections',
+      navTestId,
+    },
     ref,
   ) {
     const HeaderIcon = header?.icon
@@ -53,7 +65,7 @@ export const SettingsShell = React.forwardRef<HTMLDivElement, SettingsShellProps
         <div data-as="settings-shell-body">
           <nav
             data-as="settings-shell-nav"
-            aria-label="Settings sections"
+            aria-label={navAriaLabel}
             data-testid={navTestId}
           >
             <div
@@ -93,7 +105,7 @@ export const SettingsShell = React.forwardRef<HTMLDivElement, SettingsShellProps
                       aria-current={isActive ? 'page' : undefined}
                       onClick={() => onNavigate(id)}
                       className={cn(
-                        'cursor-pointer px-3 py-2.5 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--as-focus-ring)]',
+                        'cursor-pointer px-3 py-2.5 text-start text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--as-focus-ring)]',
                         isActive
                           ? 'bg-[color-mix(in_srgb,var(--as-primary)_12%,transparent)] font-bold text-[var(--as-primary)]'
                           : 'font-medium text-[var(--as-fg)] hover:bg-[var(--as-muted)]',

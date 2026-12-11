@@ -1,0 +1,1008 @@
+import * as React from 'react'
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  Copy,
+  Lock,
+  Plus,
+  Search,
+  Settings2,
+  Star,
+  UserRound,
+  type LucideIcon,
+} from 'lucide-react'
+
+import { cn } from '../../lib/utils'
+import { Badge } from '../badge/Badge'
+import { Button } from '../button/Button'
+import { EmptyState } from '../empty-state/EmptyState'
+import { ErrorBanner } from '../error-banner/ErrorBanner'
+import { Popover, PopoverContent, PopoverTrigger } from '../popover/Popover'
+import { SearchInput } from '../search-input/SearchInput'
+import { Skeleton } from '../skeleton/Skeleton'
+
+export type PersonaScope = 'user' | 'organization' | 'system' | 'builtin'
+export type PersonaAccent = 'primary' | 'ai' | 'success' | 'warning' | 'neutral'
+
+export interface PersonaItem {
+  id: string
+  name: string
+  description?: string
+  scope: PersonaScope
+  icon?: LucideIcon
+  accent?: PersonaAccent
+  isDefault?: boolean
+  defaultLocked?: boolean
+  rowLocked?: boolean
+  copyable?: boolean
+  archived?: boolean
+  unavailable?: boolean
+  replyLanguage?: string
+  toolsSummary?: string
+}
+
+export interface PersonaSwitcherLabels {
+  trigger: (name: string) => string
+  triggerEmpty: string
+  pendingNote: (name: string) => string
+  panelTitle: string
+  panelDescription: string
+  searchLabel: string
+  searchPlaceholder: string
+  empty: string
+  emptyQuery: (query: string) => string
+  clearSearch: string
+  loading: string
+  retry: string
+  currentBadge: string
+  defaultBadge: string
+  pendingBadge: string
+  archivedBadge: string
+  unavailableBadge: string
+  managedByOrg: string
+  rowLocked: string
+  makeDefault: (name: string) => string
+  duplicate: (name: string) => string
+  manage: string
+  create: string
+  back: string
+  replyLanguage: (language: string) => string
+  scopeLabel: (scope: PersonaScope) => string
+  rowLabel: (name: string, scope: string) => string
+  searchToNarrow: string
+}
+
+export interface PersonaSwitcherIcons {
+  trigger?: LucideIcon
+  empty?: LucideIcon
+  manage?: LucideIcon
+  create?: LucideIcon
+  duplicate?: LucideIcon
+  setDefault?: LucideIcon
+  back?: LucideIcon
+  check?: LucideIcon
+}
+
+export interface PersonaTriggerProps
+  extends Omit<React.ComponentProps<'button'>, 'children'> {
+  persona: PersonaItem | null
+  pendingPersona?: PersonaItem | null
+  size?: 'sm' | 'md'
+  labels?: Partial<PersonaSwitcherLabels>
+  icons?: PersonaSwitcherIcons
+}
+
+export interface PersonaSwitcherProps {
+  personas: PersonaItem[]
+  currentId: string | null
+  pendingId?: string | null
+  onSelect: (persona: PersonaItem) => void
+  onSetDefault?: (persona: PersonaItem) => void
+  onManage?: () => void
+  onCreate?: () => void
+  onDuplicate?: (persona: PersonaItem) => void
+  loading?: boolean
+  error?: string | null
+  onRetry?: () => void
+  variant?: 'popover' | 'inline'
+  size?: 'sm' | 'md'
+  disabled?: boolean
+  disabledReason?: string
+  returnFocusRef?: React.RefObject<HTMLElement | null>
+  labels?: Partial<PersonaSwitcherLabels>
+  icons?: PersonaSwitcherIcons
+  className?: string
+}
+
+export interface PersonaPickerScreenProps {
+  personas: PersonaItem[]
+  currentId: string | null
+  pendingId?: string | null
+  onSelect: (persona: PersonaItem) => void
+  onSetDefault?: (persona: PersonaItem) => void
+  onManage?: () => void
+  onCreate?: () => void
+  onDuplicate?: (persona: PersonaItem) => void
+  loading?: boolean
+  error?: string | null
+  onRetry?: () => void
+  onClose?: () => void
+  autoFocusSearch?: boolean
+  labels?: Partial<PersonaSwitcherLabels>
+  icons?: PersonaSwitcherIcons
+  className?: string
+}
+
+const defaultScopeLabels: Record<PersonaScope, string> = {
+  user: 'Yours',
+  organization: 'Organization',
+  system: 'System',
+  builtin: 'Built-in',
+}
+
+const defaultLabels: PersonaSwitcherLabels = {
+  trigger: (name) => `Persona: ${name}. Change persona`,
+  triggerEmpty: 'Choose a persona',
+  pendingNote: (name) => `Pending: ${name}`,
+  panelTitle: 'Choose a persona',
+  panelDescription:
+    'A persona changes how the assistant replies here. It only uses tools you already have.',
+  searchLabel: 'Search personas',
+  searchPlaceholder: 'Search personas',
+  empty: 'No personas available',
+  emptyQuery: (query) => `No personas match “${query}”`,
+  clearSearch: 'Clear',
+  loading: 'Loading personas…',
+  retry: 'Retry',
+  currentBadge: 'Current',
+  defaultBadge: 'Default',
+  pendingBadge: 'Pending',
+  archivedBadge: 'Archived',
+  unavailableBadge: 'Not available',
+  managedByOrg: 'Managed by your organization',
+  rowLocked: 'Read-only',
+  makeDefault: (name) => `Make ${name} the default`,
+  duplicate: (name) => `Duplicate ${name}`,
+  manage: 'Manage personas',
+  create: 'New persona',
+  back: 'Back',
+  replyLanguage: (language) => `Replies in ${language}`,
+  scopeLabel: (scope) => defaultScopeLabels[scope],
+  rowLabel: (name, scope) => `${name} — ${scope}`,
+  searchToNarrow: 'Search to narrow the list.',
+}
+
+export const PersonaScopeBadge = React.forwardRef<
+  HTMLSpanElement,
+  {
+    scope: PersonaScope
+    label?: string
+    className?: string
+  }
+>(function PersonaScopeBadge({ scope, label, className }, ref) {
+  return (
+    <Badge
+      ref={ref}
+      data-as="persona-scope-badge"
+      data-scope={scope}
+      variant={scope === 'user' ? 'secondary' : 'outline'}
+      className={cn('shrink-0', className)}
+    >
+      {label ?? defaultScopeLabels[scope]}
+    </Badge>
+  )
+})
+
+const accentStyles: Record<PersonaAccent, React.CSSProperties> = {
+  primary: {
+    backgroundColor: 'color-mix(in srgb, var(--as-primary) 14%, transparent)',
+    color: 'var(--as-primary)',
+  },
+  ai: {
+    backgroundColor: 'color-mix(in srgb, var(--as-ai) 14%, transparent)',
+    color: 'var(--as-ai)',
+  },
+  success: {
+    backgroundColor: 'color-mix(in srgb, var(--as-success) 14%, transparent)',
+    color: 'var(--as-success)',
+  },
+  warning: {
+    backgroundColor: 'color-mix(in srgb, var(--as-warning) 18%, transparent)',
+    color: 'var(--as-warning)',
+  },
+  neutral: {
+    backgroundColor: 'var(--as-secondary)',
+    color: 'var(--as-muted-fg)',
+  },
+}
+
+export const PersonaAvatar = React.forwardRef<
+  HTMLSpanElement,
+  {
+    persona: Pick<PersonaItem, 'name' | 'icon' | 'accent'>
+    size?: 'sm' | 'md'
+    className?: string
+  }
+>(function PersonaAvatar({ persona, size = 'md', className }, ref) {
+  const Icon = persona.icon
+  const letter = (persona.name.trim()[0] ?? '?').toUpperCase()
+  return (
+    <span
+      ref={ref}
+      aria-hidden="true"
+      data-as="persona-avatar"
+      className={cn(
+        'flex shrink-0 items-center justify-center rounded-full font-semibold ring-1 ring-[var(--as-border)]',
+        size === 'md' ? 'size-6 text-[11px]' : 'size-5 text-[10px]',
+        className,
+      )}
+      style={accentStyles[persona.accent ?? 'neutral']}
+    >
+      {Icon ? (
+        <Icon className={size === 'md' ? 'size-3.5' : 'size-3'} />
+      ) : (
+        letter
+      )}
+    </span>
+  )
+})
+
+export const PersonaTrigger = React.forwardRef<HTMLButtonElement, PersonaTriggerProps>(
+  function PersonaTrigger(
+    {
+      persona,
+      pendingPersona = null,
+      size = 'md',
+      labels: labelsProp,
+      icons,
+      className,
+      ...props
+    },
+    ref,
+  ) {
+    const labels = { ...defaultLabels, ...labelsProp }
+    const TriggerIcon = icons?.trigger ?? UserRound
+    const pendingLabel = pendingPersona
+      ? labels.pendingNote(pendingPersona.name)
+      : null
+    const accessibleName = persona
+      ? [labels.trigger(persona.name), pendingLabel].filter(Boolean).join(' ')
+      : [labels.triggerEmpty, pendingLabel].filter(Boolean).join(' ')
+
+    return (
+      <button
+        ref={ref}
+        type="button"
+        data-as="persona-trigger"
+        aria-label={accessibleName}
+        className={cn(
+          'flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-full p-0.5 pe-2 text-start transition-colors hover:bg-[var(--as-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)] disabled:pointer-events-none disabled:opacity-50',
+          className,
+        )}
+        {...props}
+      >
+        {persona ? (
+          <PersonaAvatar persona={persona} size={size === 'md' ? 'md' : 'sm'} />
+        ) : (
+          <span
+            aria-hidden="true"
+            className={cn(
+              'flex shrink-0 items-center justify-center rounded-full bg-[var(--as-secondary)] ring-1 ring-[var(--as-border)]',
+              size === 'md' ? 'size-6' : 'size-5',
+            )}
+          >
+            <TriggerIcon
+              className={cn(
+                'text-[var(--as-muted-fg)]',
+                size === 'md' ? 'size-3.5' : 'size-3',
+              )}
+            />
+          </span>
+        )}
+        <bdi
+          className={cn(
+            'inline-block truncate text-sm font-medium text-[var(--as-fg)]',
+            size === 'md' ? 'max-w-48' : 'max-w-40',
+          )}
+        >
+          {persona ? persona.name : labels.triggerEmpty}
+        </bdi>
+        {pendingPersona ? (
+          <Badge variant="warning" title={pendingLabel ?? undefined}>
+            {labels.pendingBadge}
+          </Badge>
+        ) : null}
+        <ChevronDown
+          aria-hidden="true"
+          className="size-3.5 shrink-0 text-[var(--as-muted-fg)] transition-transform duration-150 [[data-state=open]>&]:rotate-180"
+        />
+      </button>
+    )
+  },
+)
+
+function personaIsSelectable(persona: PersonaItem): boolean {
+  return persona.archived !== true && persona.unavailable !== true
+}
+
+function matchesQuery(persona: PersonaItem, term: string): boolean {
+  if (!term) return true
+  return [persona.name, persona.description ?? '', persona.replyLanguage ?? '']
+    .join(' ')
+    .toLowerCase()
+    .includes(term)
+}
+
+const scopeOrder: PersonaScope[] = ['user', 'organization', 'system', 'builtin']
+
+function sortPersonas(personas: PersonaItem[]): PersonaItem[] {
+  return [...personas].sort((a, b) => {
+    const scopeDelta =
+      scopeOrder.indexOf(a.scope) - scopeOrder.indexOf(b.scope)
+    if (scopeDelta !== 0) return scopeDelta
+    const defaultDelta = Number(b.isDefault ?? false) - Number(a.isDefault ?? false)
+    if (defaultDelta !== 0) return defaultDelta
+    return a.name.localeCompare(b.name)
+  })
+}
+
+type PersonaGroups = Array<[PersonaScope, PersonaItem[]]>
+
+function groupPersonas(personas: PersonaItem[]): PersonaGroups {
+  const groups = new Map<PersonaScope, PersonaItem[]>()
+  for (const persona of personas) {
+    const list = groups.get(persona.scope) ?? []
+    list.push(persona)
+    groups.set(persona.scope, list)
+  }
+  return [...groups.entries()]
+}
+
+interface PersonaPickerBodyProps {
+  personas: PersonaItem[]
+  currentId: string | null
+  pendingId?: string | null
+  onSelect: (persona: PersonaItem) => void
+  onSetDefault?: (persona: PersonaItem) => void
+  onDuplicate?: (persona: PersonaItem) => void
+  onManage?: () => void
+  onCreate?: () => void
+  loading: boolean
+  error: string | null
+  onRetry?: () => void
+  onClose?: () => void
+  showBack: boolean
+  trapFocus?: boolean
+  labels: PersonaSwitcherLabels
+  icons: PersonaSwitcherIcons
+  searchRef: React.RefObject<HTMLInputElement | null>
+}
+
+function PersonaPickerBody({
+  personas,
+  currentId,
+  pendingId = null,
+  onSelect,
+  onSetDefault,
+  onDuplicate,
+  onManage,
+  onCreate,
+  loading,
+  error,
+  onRetry,
+  onClose,
+  showBack,
+  trapFocus = false,
+  labels,
+  icons,
+  searchRef,
+}: PersonaPickerBodyProps) {
+  const uid = React.useId()
+  const rootRef = React.useRef<HTMLDivElement>(null)
+  const currentRowRef = React.useRef<HTMLButtonElement>(null)
+  const [search, setSearch] = React.useState('')
+
+  const term = search.trim().toLowerCase()
+  const matching = React.useMemo(
+    () => sortPersonas(personas.filter((persona) => matchesQuery(persona, term))),
+    [personas, term],
+  )
+  const visible = React.useMemo(() => matching.slice(0, 50), [matching])
+  const groups = React.useMemo(() => groupPersonas(visible), [visible])
+
+  React.useEffect(() => {
+    currentRowRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [currentId, visible.length, term])
+
+  const focusableRows = React.useCallback(() => {
+    const root = rootRef.current
+    if (!root) return []
+    return Array.from(
+      root.querySelectorAll<HTMLButtonElement>('[data-persona-row]:not(:disabled)'),
+    )
+  }, [])
+
+  const selectFirst = React.useCallback(() => {
+    const first = visible.find(personaIsSelectable)
+    if (first) onSelect(first)
+  }, [onSelect, visible])
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape' && onClose) {
+      event.preventDefault()
+      onClose()
+      return
+    }
+    if (trapFocus && event.key === 'Tab') {
+      const root = rootRef.current
+      if (root) {
+        const focusable = Array.from(
+          root.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+          ),
+        )
+        const first = focusable[0]
+        const last = focusable[focusable.length - 1]
+        if (first && last) {
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault()
+            last.focus()
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault()
+            first.focus()
+          }
+        }
+      }
+    }
+    if (
+      event.key !== 'ArrowDown' &&
+      event.key !== 'ArrowUp' &&
+      event.key !== 'Home' &&
+      event.key !== 'End'
+    ) {
+      return
+    }
+    const rows = focusableRows()
+    if (rows.length === 0) return
+    const active = document.activeElement as HTMLButtonElement | null
+    const index = active ? rows.indexOf(active) : -1
+    let next = -1
+    if (event.key === 'ArrowDown') next = index < 0 ? 0 : Math.min(index + 1, rows.length - 1)
+    if (event.key === 'ArrowUp') next = index < 0 ? rows.length - 1 : Math.max(index - 1, 0)
+    if (event.key === 'Home') next = 0
+    if (event.key === 'End') next = rows.length - 1
+    if (next >= 0) {
+      event.preventDefault()
+      rows[next]?.focus()
+    }
+  }
+
+  const emptyQuery = term.length > 0
+
+  return (
+    <div
+      ref={rootRef}
+      data-as="persona-picker"
+      className="flex min-h-0 flex-1 flex-col"
+      onKeyDown={onKeyDown}
+    >
+      <div className="flex items-start gap-2 border-b border-[var(--as-border)] p-2">
+        {showBack ? (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="size-8 shrink-0 rounded-[var(--as-radius-sm)]"
+            aria-label={labels.back}
+            title={labels.back}
+            onClick={onClose}
+          >
+            {icons.back ? (
+              <icons.back aria-hidden="true" />
+            ) : (
+              <ChevronLeft aria-hidden="true" />
+            )}
+          </Button>
+        ) : null}
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-semibold text-[var(--as-fg)]">{labels.panelTitle}</h2>
+          <p className="mt-0.5 text-xs text-[var(--as-muted-fg)]">
+            {labels.panelDescription}
+          </p>
+        </div>
+      </div>
+
+      <div className="p-2">
+        <SearchInput
+          // React 19 types include null in RefObject; React 18 does not.
+          ref={searchRef as React.RefObject<HTMLInputElement>}
+          value={search}
+          onChange={setSearch}
+          onSubmit={selectFirst}
+          placeholder={labels.searchPlaceholder}
+          ariaLabel={labels.searchLabel}
+          clearLabel={labels.clearSearch}
+          autoFocus
+        />
+      </div>
+
+      {error ? (
+        <div className="px-2 pb-2">
+          <ErrorBanner
+            message={error}
+            action={
+              onRetry ? (
+                <Button type="button" size="sm" variant="outline" onClick={onRetry}>
+                  {labels.retry}
+                </Button>
+              ) : undefined
+            }
+          />
+        </div>
+      ) : null}
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-1.5">
+        {loading ? (
+          <div
+            data-as="persona-picker-loading"
+            aria-busy="true"
+            className="space-y-1.5 p-1"
+          >
+            <span className="sr-only">{labels.loading}</span>
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+          </div>
+        ) : matching.length === 0 ? (
+          <EmptyState
+            icon={emptyQuery ? Search : (icons.empty ?? UserRound)}
+            title={
+              emptyQuery ? labels.emptyQuery(search.trim()) : labels.empty
+            }
+            action={
+              emptyQuery ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setSearch('')
+                    searchRef.current?.focus()
+                  }}
+                >
+                  {labels.clearSearch}
+                </Button>
+              ) : undefined
+            }
+            compact
+          />
+        ) : (
+          <div className="space-y-2">
+            {groups.map(([scope, items]) => (
+              <section
+                key={scope}
+                data-as="persona-tree-group"
+                aria-label={labels.scopeLabel(scope)}
+                className="space-y-0.5"
+              >
+                <p className="px-1.5 pt-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--as-muted-fg)]">
+                  {labels.scopeLabel(scope)}
+                </p>
+                <ul className="space-y-0.5">
+                  {items.map((persona) => {
+                    const scopeText = labels.scopeLabel(persona.scope)
+                    const isCurrent = persona.id === currentId
+                    const isPending = persona.id === pendingId
+                    const selectable = personaIsSelectable(persona)
+                    const descriptionId = `${uid}-description-${persona.id}`
+                    const metaId = `${uid}-meta-${persona.id}`
+                    const describedBy =
+                      [
+                        persona.description ? descriptionId : null,
+                        persona.replyLanguage || persona.toolsSummary ? metaId : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' ') || undefined
+                    const showManaged = Boolean(persona.defaultLocked && persona.isDefault)
+                    const canDuplicate =
+                      Boolean(onDuplicate) && persona.rowLocked === true && persona.copyable !== false
+                    return (
+                      <li
+                        key={persona.id}
+                        data-as="persona-row"
+                        className="flex items-start gap-1 rounded-[var(--as-radius-sm)] px-0.5 py-0.5 hover:bg-[var(--as-secondary)]"
+                      >
+                        <button
+                          ref={isCurrent ? currentRowRef : undefined}
+                          type="button"
+                          data-persona-row
+                          data-persona-id={persona.id}
+                          aria-label={labels.rowLabel(persona.name, scopeText)}
+                          aria-current={isCurrent ? 'true' : undefined}
+                          aria-describedby={describedBy}
+                          disabled={!selectable}
+                          onClick={() => onSelect(persona)}
+                          className="flex min-w-0 flex-1 cursor-pointer items-start gap-2 rounded-[var(--as-radius-sm)] px-1.5 py-1.5 text-start outline-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--as-focus-ring)] disabled:cursor-not-allowed disabled:opacity-60 aria-[current=true]:bg-[color-mix(in_srgb,var(--as-ai)_8%,transparent)]"
+                        >
+                          <PersonaAvatar persona={persona} className="mt-0.5" />
+                          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="flex flex-wrap items-center gap-1">
+                              <bdi className="min-w-0 truncate text-sm font-medium text-[var(--as-fg)]">
+                                {persona.name}
+                              </bdi>
+                              <PersonaScopeBadge scope={persona.scope} label={scopeText} />
+                              {isCurrent ? (
+                                <Badge variant="ai">
+                                  <Check aria-hidden="true" className="size-3" />
+                                  {labels.currentBadge}
+                                </Badge>
+                              ) : null}
+                              {persona.isDefault ? (
+                                <Badge variant="secondary">{labels.defaultBadge}</Badge>
+                              ) : null}
+                              {isPending ? (
+                                <Badge variant="warning">{labels.pendingBadge}</Badge>
+                              ) : null}
+                              {persona.archived ? (
+                                <Badge variant="outline">{labels.archivedBadge}</Badge>
+                              ) : null}
+                              {persona.unavailable ? (
+                                <Badge variant="danger">{labels.unavailableBadge}</Badge>
+                              ) : null}
+                              {showManaged ? (
+                                <Badge variant="outline">{labels.managedByOrg}</Badge>
+                              ) : null}
+                              {persona.rowLocked ? (
+                                <span className="inline-flex items-center gap-0.5 text-[10px] text-[var(--as-muted-fg)]">
+                                  <Lock aria-hidden="true" className="size-3" />
+                                  <span className="sr-only">{labels.rowLocked}</span>
+                                </span>
+                              ) : null}
+                            </span>
+                            {persona.description ? (
+                              <span
+                                id={descriptionId}
+                                className="line-clamp-1 text-xs text-[var(--as-muted-fg)]"
+                              >
+                                {persona.description}
+                              </span>
+                            ) : null}
+                            {persona.replyLanguage || persona.toolsSummary ? (
+                              <span
+                                id={metaId}
+                                className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--as-muted-fg)]"
+                              >
+                                {persona.replyLanguage ? (
+                                  <span>{labels.replyLanguage(persona.replyLanguage)}</span>
+                                ) : null}
+                                {persona.toolsSummary ? (
+                                  <span>{persona.toolsSummary}</span>
+                                ) : null}
+                              </span>
+                            ) : null}
+                          </span>
+                        </button>
+                        <span className="flex shrink-0 items-center gap-0.5 pt-1">
+                          {onSetDefault && !persona.isDefault && selectable ? (
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              className="size-7 rounded-[var(--as-radius-sm)]"
+                              aria-label={labels.makeDefault(persona.name)}
+                              title={labels.makeDefault(persona.name)}
+                              onClick={() => onSetDefault(persona)}
+                            >
+                              {icons.setDefault ? (
+                                <icons.setDefault aria-hidden="true" />
+                              ) : (
+                                <Star aria-hidden="true" />
+                              )}
+                            </Button>
+                          ) : null}
+                          {canDuplicate ? (
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              className="size-7 rounded-[var(--as-radius-sm)]"
+                              aria-label={labels.duplicate(persona.name)}
+                              title={labels.duplicate(persona.name)}
+                              onClick={() => onDuplicate?.(persona)}
+                            >
+                              {icons.duplicate ? (
+                                <icons.duplicate aria-hidden="true" />
+                              ) : (
+                                <Copy aria-hidden="true" />
+                              )}
+                            </Button>
+                          ) : null}
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            ))}
+            {matching.length > visible.length ? (
+              <p className="px-1.5 pb-1 text-[11px] text-[var(--as-muted-fg)]">
+                {labels.searchToNarrow}
+              </p>
+            ) : null}
+          </div>
+        )}
+      </div>
+
+      {onManage || onCreate ? (
+        <div className="flex flex-wrap items-center gap-1 border-t border-[var(--as-border)] p-2">
+          {onManage ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={onManage}
+            >
+              {icons.manage ? (
+                <icons.manage aria-hidden="true" />
+              ) : (
+                <Settings2 aria-hidden="true" />
+              )}
+              {labels.manage}
+            </Button>
+          ) : null}
+          {onCreate ? (
+            <Button
+              type="button"
+              size="sm"
+              className="ms-auto"
+              onClick={onCreate}
+            >
+              {icons.create ? (
+                <icons.create aria-hidden="true" />
+              ) : (
+                <Plus aria-hidden="true" />
+              )}
+              {labels.create}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+export const PersonaPickerScreen = React.forwardRef<
+  HTMLElement,
+  PersonaPickerScreenProps
+>(function PersonaPickerScreen(
+  {
+    personas,
+    currentId,
+    pendingId = null,
+    onSelect,
+    onSetDefault,
+    onManage,
+    onCreate,
+    onDuplicate,
+    loading = false,
+    error = null,
+    onRetry,
+    onClose,
+    autoFocusSearch = true,
+    labels: labelsProp,
+    icons: iconsProp,
+    className,
+  },
+  ref,
+) {
+  const labels = React.useMemo(
+    () => ({ ...defaultLabels, ...labelsProp }),
+    [labelsProp],
+  )
+  const icons = iconsProp ?? {}
+  const searchRef = React.useRef<HTMLInputElement>(null)
+
+  React.useEffect(() => {
+    if (autoFocusSearch) searchRef.current?.focus()
+  }, [autoFocusSearch])
+
+  return (
+    <section
+      ref={ref}
+      data-as="persona-picker-screen"
+      role="region"
+      aria-label={labels.panelTitle}
+      className={cn(
+        'flex max-h-[min(70vh,520px)] min-h-0 flex-col overflow-hidden rounded-[var(--as-radius-lg)] border border-[var(--as-border)] bg-[var(--as-surface-raised)] text-[var(--as-fg)] shadow-[var(--as-shadow-3)]',
+        className,
+      )}
+    >
+      <PersonaPickerBody
+        personas={personas}
+        currentId={currentId}
+        pendingId={pendingId}
+        onSelect={onSelect}
+        onSetDefault={onSetDefault}
+        onDuplicate={onDuplicate}
+        onManage={onManage}
+        onCreate={onCreate}
+        loading={loading}
+        error={error}
+        onRetry={onRetry}
+        onClose={onClose}
+        showBack={Boolean(onClose)}
+        labels={labels}
+        icons={icons}
+        searchRef={searchRef}
+      />
+    </section>
+  )
+})
+
+export const PersonaSwitcher = React.forwardRef<HTMLDivElement, PersonaSwitcherProps>(
+  function PersonaSwitcher(
+    {
+      personas,
+      currentId,
+      pendingId = null,
+      onSelect,
+      onSetDefault,
+      onManage,
+      onCreate,
+      onDuplicate,
+      loading = false,
+      error = null,
+      onRetry,
+      variant = 'popover',
+      size = 'md',
+      disabled = false,
+      disabledReason,
+      returnFocusRef,
+      labels: labelsProp,
+      icons: iconsProp,
+      className,
+    },
+    ref,
+  ) {
+    const labels = React.useMemo(
+      () => ({ ...defaultLabels, ...labelsProp }),
+      [labelsProp],
+    )
+    const icons = iconsProp ?? {}
+    const uid = React.useId()
+    const [open, setOpen] = React.useState(false)
+    const triggerRef = React.useRef<HTMLButtonElement>(null)
+    const searchRef = React.useRef<HTMLInputElement>(null)
+
+    const current =
+      personas.find((persona) => persona.id === currentId) ??
+      (currentId === null ? (personas[0] ?? null) : null)
+    const pending = pendingId
+      ? (personas.find((persona) => persona.id === pendingId) ?? null)
+      : null
+
+    const closeAndRestore = () => {
+      setOpen(false)
+      ;(returnFocusRef?.current ?? triggerRef.current)?.focus()
+    }
+
+    const handleSelect = (persona: PersonaItem) => {
+      setOpen(false)
+      onSelect(persona)
+      if (variant === 'inline') {
+        ;(returnFocusRef?.current ?? triggerRef.current)?.focus()
+      }
+    }
+
+    if (variant === 'inline') {
+      const regionId = `${uid}-persona-region`
+      return (
+        <div
+          ref={ref}
+          data-as="persona-switcher"
+          data-variant="inline"
+          className={cn('flex min-w-0 flex-col gap-2', className)}
+        >
+          <PersonaTrigger
+            ref={triggerRef}
+            persona={current}
+            pendingPersona={pending}
+            size={size}
+            labels={labels}
+            icons={icons}
+            aria-expanded={open}
+            aria-controls={open ? regionId : undefined}
+            disabled={disabled}
+            title={disabledReason}
+            onClick={() => setOpen((value) => !value)}
+          />
+          {open ? (
+            <div id={regionId}>
+              <PersonaPickerScreen
+                personas={personas}
+                currentId={currentId}
+                pendingId={pendingId}
+                onSelect={handleSelect}
+                onSetDefault={onSetDefault}
+                onManage={onManage}
+                onCreate={onCreate}
+                onDuplicate={onDuplicate}
+                loading={loading}
+                error={error}
+                onRetry={onRetry}
+                onClose={closeAndRestore}
+                labels={labels}
+                icons={icons}
+              />
+            </div>
+          ) : null}
+        </div>
+      )
+    }
+
+    return (
+      <div
+        ref={ref}
+        data-as="persona-switcher"
+        data-variant="popover"
+        className={cn('inline-block min-w-0', className)}
+      >
+        <Popover
+          open={open}
+          onOpenChange={(next) => {
+            if (disabled) return
+            setOpen(next)
+          }}
+        >
+          <PopoverTrigger asChild>
+            <PersonaTrigger
+              ref={triggerRef}
+              persona={current}
+              pendingPersona={pending}
+              size={size}
+              labels={labels}
+              icons={icons}
+              aria-haspopup="dialog"
+              aria-expanded={open}
+              disabled={disabled}
+              title={disabledReason}
+            />
+          </PopoverTrigger>
+          {open ? (
+            <PopoverContent
+              role="dialog"
+              aria-label={labels.panelTitle}
+              align="start"
+              collisionPadding={8}
+              onOpenAutoFocus={(event) => {
+                event.preventDefault()
+                searchRef.current?.focus()
+              }}
+              className="flex max-h-[min(70vh,520px)] w-[min(22.5rem,calc(100vw_-_2rem))] flex-col overflow-hidden p-0 shadow-[var(--as-shadow-pop)]"
+            >
+              <PersonaPickerBody
+                personas={personas}
+                currentId={currentId}
+                pendingId={pendingId}
+                onSelect={handleSelect}
+                onSetDefault={onSetDefault}
+                onDuplicate={onDuplicate}
+                onManage={onManage}
+                onCreate={onCreate}
+                loading={loading}
+                error={error}
+                onRetry={onRetry}
+                showBack={false}
+                trapFocus
+                labels={labels}
+                icons={icons}
+                searchRef={searchRef}
+              />
+            </PopoverContent>
+          ) : null}
+        </Popover>
+      </div>
+    )
+  },
+)

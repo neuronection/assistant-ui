@@ -367,6 +367,10 @@ export {
   type SettingsShellProps,
 } from './components/settings-shell'
 export {
+  SettingsPageHeader,
+  type SettingsPageHeaderProps,
+} from './components/settings-page-header'
+export {
   Card,
   CardContent,
   CardDescription,
@@ -412,6 +416,7 @@ export {
 export {
   ConfirmationModal,
   type ConfirmationModalProps,
+  type ConfirmationModalTypedEcho,
 } from './components/confirmation-modal'
 export { CopyButton, type CopyButtonProps } from './components/copy-button'
 export {
@@ -886,6 +891,25 @@ export {
   type AdminUserTableProps,
 } from './components/admin-user-table'
 export {
+  AdminResourceEditor,
+  type AdminResourceEditorLabels,
+  type AdminResourceEditorMode,
+  type AdminResourceEditorProps,
+} from './components/admin-resource-editor'
+export {
+  AdminResourceTable,
+  type AdminResourceBadge,
+  type AdminResourceBadgeTone,
+  type AdminResourceColumn,
+  type AdminResourceFilter,
+  type AdminResourceFilterOption,
+  type AdminResourceRow,
+  type AdminResourceSort,
+  type AdminResourceSortDirection,
+  type AdminResourceTableLabels,
+  type AdminResourceTableProps,
+} from './components/admin-resource-table'
+export {
   InstanceModeControl,
   describeInstanceModeError,
   type InstanceAuthMode,
@@ -929,3 +953,31 @@ export {
   ChatLauncher,
   type ChatLauncherProps,
 } from './components/chat-launcher'
+export {
+  PersonaSwitcher,
+  PersonaTrigger,
+  PersonaAvatar,
+  PersonaScopeBadge,
+  PersonaPickerScreen,
+  type PersonaAccent,
+  type PersonaItem,
+  type PersonaPickerScreenProps,
+  type PersonaScope,
+  type PersonaSwitcherIcons,
+  type PersonaSwitcherLabels,
+  type PersonaSwitcherProps,
+  type PersonaTriggerProps,
+} from './components/persona-switcher'
+export {
+  TemplatePromptField,
+  type TemplatePromptFieldLabels,
+  type TemplatePromptFieldProps,
+  type TemplateVariable,
+} from './components/template-prompt-field'
+export {
+  ToolAccessMatrix,
+  type ToolAccessItem,
+  type ToolAccessMatrixLabels,
+  type ToolAccessMatrixProps,
+  type ToolAccessRisk,
+} from './components/tool-access-matrix'
