@@ -1,1 +1,5 @@
-export { ConfirmationModal, type ConfirmationModalProps } from './ConfirmationModal'
+export {
+  ConfirmationModal,
+  type ConfirmationModalProps,
+  type ConfirmationModalTypedEcho,
+} from './ConfirmationModal'

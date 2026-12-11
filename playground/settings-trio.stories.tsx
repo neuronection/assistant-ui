@@ -65,6 +65,7 @@ export const SettingsShellGroupedStory = () => {
       active={active}
       onNavigate={setActive}
       header={{ icon: KeyRound, title: 'Settings' }}
+      navAriaLabel="Administration sections"
     >
       <p style={{ fontSize: 14 }}>Section: {active}</p>
     </SettingsShell>
@@ -80,6 +81,23 @@ export const SettingsShellGroupedNarrowStory = () => {
         active={active}
         onNavigate={setActive}
         header={{ icon: KeyRound, title: 'Settings' }}
+      >
+        <p style={{ fontSize: 14 }}>Section: {active}</p>
+      </SettingsShell>
+    </div>
+  )
+}
+
+export const SettingsShellRtlStory = () => {
+  const [active, setActive] = useState('providers')
+  return (
+    <div dir="rtl">
+      <SettingsShell
+        nav={groupedNav}
+        active={active}
+        onNavigate={setActive}
+        header={{ icon: KeyRound, title: 'الإعدادات' }}
+        navAriaLabel="أقسام الإدارة"
       >
         <p style={{ fontSize: 14 }}>Section: {active}</p>
       </SettingsShell>

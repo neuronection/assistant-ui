@@ -54,8 +54,46 @@ describe('SettingsShell', () => {
     )
   })
 
+  it('uses the default nav label or an app-localized override', () => {
+    const { rerender } = render(<ShellDemo />)
+    expect(screen.getByRole('navigation', { name: 'Settings sections' })).toBeInTheDocument()
+
+    rerender(
+      <SettingsShell
+        nav={nav}
+        active="providers"
+        onNavigate={vi.fn()}
+        navAriaLabel="Administration sections"
+      >
+        <p>x</p>
+      </SettingsShell>,
+    )
+    expect(
+      screen.getByRole('navigation', { name: 'Administration sections' }),
+    ).toBeInTheDocument()
+  })
+
   it('has no axe violations', async () => {
     const { container } = render(<ShellDemo />)
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('renders under dir=rtl', async () => {
+    const { container } = render(
+      <div dir="rtl">
+        <SettingsShell
+          nav={nav}
+          active="providers"
+          onNavigate={vi.fn()}
+          navAriaLabel="أقسام الإدارة"
+        >
+          <p>x</p>
+        </SettingsShell>
+      </div>,
+    )
+    expect(
+      screen.getByRole('navigation', { name: 'أقسام الإدارة' }),
+    ).toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
   })
 

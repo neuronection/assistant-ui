@@ -92,4 +92,86 @@ describe('ConfirmationModal', () => {
     await screen.findByRole('dialog')
     expect(await axe(container)).toHaveNoViolations()
   })
+
+  it('typed echo keeps confirm disabled until the server echo matches', async () => {
+    const user = userEvent.setup()
+    const onConfirm = vi.fn()
+    render(
+      <ConfirmationModal
+        open
+        onOpenChange={() => {}}
+        onConfirm={onConfirm}
+        title="Delete workspace"
+        destructive
+        confirmLabel="Delete"
+        typedEcho={{
+          label: 'Type the workspace name to confirm',
+          inputLabel: 'Workspace name',
+          expected: 'acme',
+          hint: 'This is the server echo.',
+          mismatchLabel: 'The name does not match.',
+        }}
+      />,
+    )
+    const input = await screen.findByLabelText('Workspace name')
+    const confirm = screen.getByRole('button', { name: 'Delete' })
+    expect(confirm).toBeDisabled()
+    expect(screen.getByText('This is the server echo.')).toBeInTheDocument()
+    await user.type(input, 'acm')
+    await user.tab()
+    expect(screen.getByText('The name does not match.')).toBeInTheDocument()
+    expect(confirm).toBeDisabled()
+    await user.clear(input)
+    await user.type(input, 'acme')
+    expect(confirm).toBeEnabled()
+    await user.click(confirm)
+    expect(onConfirm).toHaveBeenCalledWith('acme')
+  })
+
+  it('typed echo resets when the dialog reopens', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(
+      <ConfirmationModal
+        open
+        onOpenChange={() => {}}
+        onConfirm={() => {}}
+        title="Delete"
+        typedEcho={{ label: 'Type DELETE', expected: 'DELETE' }}
+      />,
+    )
+    await user.type(await screen.findByLabelText('Type DELETE'), 'DELETE')
+    rerender(
+      <ConfirmationModal
+        open={false}
+        onOpenChange={() => {}}
+        onConfirm={() => {}}
+        title="Delete"
+        typedEcho={{ label: 'Type DELETE', expected: 'DELETE' }}
+      />,
+    )
+    rerender(
+      <ConfirmationModal
+        open
+        onOpenChange={() => {}}
+        onConfirm={() => {}}
+        title="Delete"
+        typedEcho={{ label: 'Type DELETE', expected: 'DELETE' }}
+      />,
+    )
+    expect(await screen.findByLabelText('Type DELETE')).toHaveValue('')
+  })
+
+  it('typed echo is axe-clean with the dialog open', async () => {
+    const { container } = render(
+      <ConfirmationModal
+        open
+        onOpenChange={() => {}}
+        onConfirm={() => {}}
+        title="Delete"
+        typedEcho={{ label: 'Type DELETE', expected: 'DELETE' }}
+      />,
+    )
+    await screen.findByRole('dialog')
+    expect(await axe(container)).toHaveNoViolations()
+  })
 })
