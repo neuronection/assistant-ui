@@ -515,7 +515,8 @@ function PersonaPickerBody({
 
       <div className="p-2">
         <SearchInput
-          ref={searchRef}
+          // React 19 types include null in RefObject; React 18 does not.
+          ref={searchRef as React.RefObject<HTMLInputElement>}
           value={search}
           onChange={setSearch}
           onSubmit={selectFirst}
