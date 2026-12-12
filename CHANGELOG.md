@@ -1,5 +1,32 @@
 # @neuronection/assistant-ui
 
+## 0.97.0
+
+### Minor Changes
+
+- [#194](https://github.com/neuronection/assistant-ui/pull/194) [`0da5829`](https://github.com/neuronection/assistant-ui/commit/0da5829b66251e43efd3591efdb48ef675b1a51f) Thanks [@constLiakos](https://github.com/constLiakos)! - Add the persona UI kit: `persona-switcher` (`PersonaSwitcher`,
+  `PersonaTrigger`, `PersonaAvatar`, `PersonaScopeBadge`, `PersonaPickerScreen` —
+  grouped searchable picker with scope/default/pending/archived markers,
+  row-level defaults and duplicate, locked rows, popover/inline variants and
+  loading/empty/error states), `template-prompt-field` (`TemplatePromptField` —
+  plain-text prompt editor with `{{variable}}` chips inserted at the caret,
+  contract-aligned validation (unknown tokens, unclosed/unsupported syntax,
+  100-substitution cap, UTF-8 byte soft/hard budgets, invalid encoding) and a
+  preview slot) and `tool-access-matrix` (`ToolAccessMatrix` — grouped tool
+  switches with risk and approval badges, named unavailable reasons, fixed
+  always-on rows, an indeterminate group select-all and an
+  “Unavailable — remove” row for selected keys no longer in the catalog).
+  Presentational and controlled only — apps keep persona APIs, resolution, authz,
+  routing and i18n.
+
+- [#194](https://github.com/neuronection/assistant-ui/pull/194) [`0da5829`](https://github.com/neuronection/assistant-ui/commit/0da5829b66251e43efd3591efdb48ef675b1a51f) Thanks [@constLiakos](https://github.com/constLiakos)! - Add the shared admin-surface kit: `SettingsPageHeader` with a user-facing
+  scope-label slot, `AdminResourceTable` (controlled search/sort/filter/page,
+  status/scope/default badges, row actions, bulk selection with a cap,
+  empty/loading/error states) and `AdminResourceEditor` (`instant` / `save-bar` /
+  `card` modes). `SettingsShell` gains `navAriaLabel`, and `ConfirmationModal`
+  gains a typed-echo variant for irreversible actions. Presentational only —
+  apps keep fetching, authz, stores, routing and i18n.
+
 ## 0.96.1
 
 ### Patch Changes
