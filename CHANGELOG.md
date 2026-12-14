@@ -1,5 +1,11 @@
 # @neuronection/assistant-ui
 
+## 0.98.0
+
+### Minor Changes
+
+- [#196](https://github.com/neuronection/assistant-ui/pull/196) [`45429b4`](https://github.com/neuronection/assistant-ui/commit/45429b4ba82b7e1b079a28c7c27141c453737c03) Thanks [@constLiakos](https://github.com/constLiakos)! - Add persona avatars, tags and tag-filtered picker support to `persona-switcher`, and add the shared `persona-fields` module (`PersonaAvatarPicker`, `PersonaTagEditor`, `PersonaTagChip`, image resize helpers and validation labels).
+
 ## 0.97.0
 
 ### Minor Changes
