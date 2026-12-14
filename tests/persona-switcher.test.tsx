@@ -52,6 +52,39 @@ const personas: PersonaItem[] = [
   },
 ]
 
+const taggedPersonas: PersonaItem[] = [
+  {
+    id: 'tagged-general',
+    name: 'General assistant',
+    scope: 'builtin',
+    description: 'Balanced general help.',
+    avatarUrl: 'data:image/png;base64,AAAA',
+    tags: [
+      { label: 'Writing', icon: '✍️' },
+      { label: 'Research' },
+    ],
+    toolsSummary: '3 tools',
+  },
+  {
+    id: 'tagged-coach',
+    name: 'Interview coach',
+    scope: 'user',
+    description: 'Blunt interview practice.',
+    avatarUrl: 'data:image/png;base64,BBBB',
+    tags: [
+      { label: 'research' },
+      { label: 'Care', imageUrl: 'data:image/png;base64,CCCC' },
+    ],
+  },
+  {
+    id: 'tagged-ward',
+    name: 'Ward handoff',
+    scope: 'organization',
+    description: 'Read-only handoff.',
+    tags: [{ label: 'Care' }],
+  },
+]
+
 function renderSwitcher(
   props: Partial<React.ComponentProps<typeof PersonaSwitcher>> = {},
 ) {
@@ -443,6 +476,254 @@ describe('PersonaSwitcher', () => {
     )
     expect(
       await axe(inline.container, {
+        rules: { region: { enabled: false } },
+      }),
+    ).toHaveNoViolations()
+  })
+
+  it('renders avatar images and falls back to the icon on image error', () => {
+    const { container } = render(
+      <PersonaAvatar
+        persona={{
+          name: 'Ada',
+          avatarUrl: 'data:image/png;base64,AAAA',
+        }}
+      />,
+    )
+    const image = container.querySelector('img')
+    expect(image).toHaveAttribute('src', 'data:image/png;base64,AAAA')
+    expect(image).toHaveAttribute('alt', '')
+    expect(container.querySelector('[data-as="persona-avatar"]')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    )
+    fireEvent.error(image!)
+    expect(container.querySelector('img')).not.toBeInTheDocument()
+    expect(container.textContent).toContain('A')
+  })
+
+  it('shows tags as chips on rows without nesting controls inside the row button', async () => {
+    const user = userEvent.setup()
+    renderSwitcher({ personas: taggedPersonas, currentId: 'tagged-general' })
+    await user.click(
+      screen.getByRole('button', { name: /Persona: General assistant/ }),
+    )
+    const row = screen.getByRole('button', {
+      name: 'General assistant — Built-in',
+    })
+    expect(row).toHaveTextContent('Writing')
+    expect(row).toHaveTextContent('Research')
+    expect(row.querySelector('button, a, input')).toBeNull()
+    expect(row.getAttribute('aria-describedby')).toContain('tags')
+    const chip = row.querySelector('[data-as="persona-tag-chip"]')
+    expect(chip).not.toBeNull()
+  })
+
+  it('derives unique tag filters in first-seen order and filters with any/all', async () => {
+    const user = userEvent.setup()
+    const { unmount } = renderSwitcher({ personas: taggedPersonas, currentId: 'tagged-general' })
+    await user.click(
+      screen.getByRole('button', { name: /Persona: General assistant/ }),
+    )
+    const filterGroup = screen.getByRole('group', { name: 'Filter by tags' })
+    const filterButtons = within(filterGroup).getAllByRole('button')
+    expect(filterButtons.map((button) => button.getAttribute('data-tag'))).toEqual([
+      'Writing',
+      'Research',
+      'Care',
+    ])
+
+    await user.click(within(filterGroup).getByRole('button', { name: 'Writing' }))
+    expect(
+      within(filterGroup).getByRole('button', { name: 'Writing' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    expect(
+      screen.getByRole('button', { name: 'General assistant — Built-in' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Interview coach — Yours' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Ward handoff — Organization' }),
+    ).not.toBeInTheDocument()
+
+    await user.click(within(filterGroup).getByRole('button', { name: 'Care' }))
+    expect(
+      screen.getByRole('button', { name: 'General assistant — Built-in' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Interview coach — Yours' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Ward handoff — Organization' }),
+    ).toBeInTheDocument()
+    expect(within(filterGroup).getByText('2 tags')).toBeInTheDocument()
+    unmount()
+
+    renderSwitcher({
+      personas: taggedPersonas,
+      currentId: 'tagged-general',
+      tagFilterMode: 'all',
+      selectedTags: ['Writing', 'Care'],
+    })
+    await user.click(
+      screen.getByRole('button', { name: /Persona: General assistant/ }),
+    )
+    expect(
+      screen.getByText('No personas match the selected tags: Writing, Care'),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'General assistant — Built-in' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('searches tag labels and combines search with active filters', async () => {
+    const user = userEvent.setup()
+    renderSwitcher({ personas: taggedPersonas, currentId: 'tagged-general' })
+    await user.click(
+      screen.getByRole('button', { name: /Persona: General assistant/ }),
+    )
+    const search = screen.getByRole('textbox', { name: 'Search personas' })
+    await user.type(search, 'research')
+    expect(
+      screen.getByRole('button', { name: 'General assistant — Built-in' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Interview coach — Yours' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Ward handoff — Organization' }),
+    ).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Care' }))
+    expect(
+      screen.queryByRole('button', { name: 'General assistant — Built-in' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Interview coach — Yours' }),
+    ).toBeInTheDocument()
+  })
+
+  it('supports controlled selectedTags and clears filters', async () => {
+    const user = userEvent.setup()
+    const onSelectedTagsChange = vi.fn()
+    const { unmount } = renderSwitcher({
+      personas: taggedPersonas,
+      currentId: 'tagged-general',
+      selectedTags: [],
+      onSelectedTagsChange,
+    })
+    await user.click(
+      screen.getByRole('button', { name: /Persona: General assistant/ }),
+    )
+    const writing = screen.getByRole('button', { name: 'Writing' })
+    await user.click(writing)
+    expect(onSelectedTagsChange).toHaveBeenCalledWith(['Writing'])
+    expect(writing).toHaveAttribute('aria-pressed', 'false')
+    unmount()
+
+    const controlled = renderSwitcher({
+      personas: taggedPersonas,
+      currentId: 'tagged-general',
+      selectedTags: ['Writing'],
+      onSelectedTagsChange,
+    })
+    await user.click(
+      screen.getByRole('button', { name: /Persona: General assistant/ }),
+    )
+    const activeWriting = screen.getByRole('button', { name: 'Writing' })
+    expect(activeWriting).toHaveAttribute('aria-pressed', 'true')
+    await user.click(activeWriting)
+    expect(onSelectedTagsChange).toHaveBeenLastCalledWith([])
+    controlled.unmount()
+
+    renderSwitcher({ personas: taggedPersonas, currentId: 'tagged-general' })
+    await user.click(
+      screen.getByRole('button', { name: /Persona: General assistant/ }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Writing' }))
+    expect(
+      screen.queryByRole('button', { name: 'Ward handoff — Organization' }),
+    ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
+    expect(
+      screen.getByRole('button', { name: 'Writing' }),
+    ).toHaveAttribute('aria-pressed', 'false')
+    expect(
+      screen.getByRole('button', { name: 'Ward handoff — Organization' }),
+    ).toBeInTheDocument()
+  })
+
+  it('toggles tag filters with keyboard and keeps arrow navigation to rows', async () => {
+    const user = userEvent.setup()
+    renderSwitcher({ personas: taggedPersonas, currentId: 'tagged-general' })
+    await user.click(
+      screen.getByRole('button', { name: /Persona: General assistant/ }),
+    )
+    const writing = screen.getByRole('button', { name: 'Writing' })
+    writing.focus()
+    await user.keyboard('{Enter}')
+    expect(writing).toHaveAttribute('aria-pressed', 'true')
+    await user.keyboard(' ')
+    expect(writing).toHaveAttribute('aria-pressed', 'false')
+    await user.keyboard('{ArrowDown}')
+    expect(
+      screen.getByRole('button', { name: 'Interview coach — Yours' }),
+    ).toHaveFocus()
+  })
+
+  it('hides the tag filter bar when disabled or when no persona has tags', async () => {
+    const user = userEvent.setup()
+    const { unmount } = renderSwitcher({
+      personas: taggedPersonas,
+      currentId: 'tagged-general',
+      enableTagFilter: false,
+    })
+    await user.click(
+      screen.getByRole('button', { name: /Persona: General assistant/ }),
+    )
+    expect(
+      screen.queryByRole('group', { name: 'Filter by tags' }),
+    ).not.toBeInTheDocument()
+    unmount()
+
+    renderSwitcher()
+    await user.click(
+      screen.getByRole('button', { name: /Persona: General assistant/ }),
+    )
+    expect(
+      screen.queryByRole('group', { name: 'Filter by tags' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('is axe-clean with the picker open and tag filters active and empty', async () => {
+    const user = userEvent.setup()
+    const { unmount } = renderSwitcher({ personas: taggedPersonas, currentId: 'tagged-general' })
+    await user.click(
+      screen.getByRole('button', { name: /Persona: General assistant/ }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Care' }))
+    expect(
+      await axe(document.body, {
+        rules: { region: { enabled: false } },
+      }),
+    ).toHaveNoViolations()
+    unmount()
+
+    renderSwitcher({
+      personas: taggedPersonas,
+      currentId: 'tagged-general',
+      tagFilterMode: 'all',
+      selectedTags: ['Writing', 'Care'],
+    })
+    await user.click(
+      screen.getByRole('button', { name: /Persona: General assistant/ }),
+    )
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'No personas match the selected tags: Writing, Care',
+    )
+    expect(
+      await axe(document.body, {
         rules: { region: { enabled: false } },
       }),
     ).toHaveNoViolations()

@@ -1,4 +1,8 @@
+import { useState } from 'react'
 import { PersonaPickerScreen, PersonaSwitcher, type PersonaItem } from '../src/components/persona-switcher'
+
+const avatarPng =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
 
 const personas: PersonaItem[] = [
   {
@@ -7,6 +11,11 @@ const personas: PersonaItem[] = [
     scope: 'builtin',
     description: 'Balanced help for everyday questions.',
     toolsSummary: '3 tools',
+    avatarUrl: avatarPng,
+    tags: [
+      { label: 'Writing', icon: '✍️' },
+      { label: 'Research' },
+    ],
   },
   {
     id: 'interview',
@@ -14,6 +23,11 @@ const personas: PersonaItem[] = [
     scope: 'user',
     description: 'Blunt practice and follow-up questions.',
     toolsSummary: 'No extra tools',
+    avatarUrl: avatarPng,
+    tags: [
+      { label: 'Research', icon: '🔎' },
+      { label: 'Care' },
+    ],
   },
   {
     id: 'handoff',
@@ -25,6 +39,10 @@ const personas: PersonaItem[] = [
     isDefault: true,
     defaultLocked: true,
     rowLocked: true,
+    tags: [
+      { label: 'Care', icon: '🩺' },
+      { label: 'Handoff' },
+    ],
   },
   {
     id: 'researcher',
@@ -32,6 +50,7 @@ const personas: PersonaItem[] = [
     scope: 'system',
     description: 'Searches public references.',
     unavailable: true,
+    tags: [{ label: 'Research' }],
   },
   {
     id: 'old',
@@ -39,6 +58,7 @@ const personas: PersonaItem[] = [
     scope: 'system',
     description: 'Archived answer-safe coaching.',
     archived: true,
+    tags: [{ label: 'Writing' }],
   },
 ]
 
@@ -188,4 +208,74 @@ export const Dark = () => (
       onDuplicate={noop}
     />
   </div>
+)
+
+export const TagFilterAny = () => {
+  const [selectedTags, setSelectedTags] = useState<string[]>(['Care'])
+  return (
+    <div style={{ width: 360 }}>
+      <PersonaPickerScreen
+        personas={personas}
+        currentId="interview"
+        onSelect={noop}
+        onSetDefault={noop}
+        onManage={noop}
+        onCreate={noop}
+        onDuplicate={noop}
+        selectedTags={selectedTags}
+        onSelectedTagsChange={setSelectedTags}
+      />
+    </div>
+  )
+}
+
+export const TagFilterAll = () => {
+  const [selectedTags, setSelectedTags] = useState<string[]>([
+    'Research',
+    'Care',
+  ])
+  return (
+    <div style={{ width: 360 }}>
+      <PersonaPickerScreen
+        personas={personas}
+        currentId="interview"
+        onSelect={noop}
+        onSetDefault={noop}
+        onManage={noop}
+        onCreate={noop}
+        onDuplicate={noop}
+        tagFilterMode="all"
+        selectedTags={selectedTags}
+        onSelectedTagsChange={setSelectedTags}
+      />
+    </div>
+  )
+}
+
+export const TagFilterEmpty = () => (
+  <div style={{ width: 360 }}>
+    <PersonaPickerScreen
+      personas={personas}
+      currentId="interview"
+      onSelect={noop}
+      onSetDefault={noop}
+      onManage={noop}
+      onCreate={noop}
+      onDuplicate={noop}
+      tagFilterMode="all"
+      selectedTags={['Writing', 'Handoff']}
+    />
+  </div>
+)
+
+export const AvatarsInTrigger = () => (
+  <PersonaSwitcher
+    personas={personas}
+    currentId="interview"
+    onSelect={noop}
+    onSetDefault={noop}
+    onManage={noop}
+    onCreate={noop}
+    size="sm"
+  />
 )

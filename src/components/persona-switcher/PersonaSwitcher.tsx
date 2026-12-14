@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronLeft,
   Copy,
+  Filter,
   Lock,
   Plus,
   Search,
@@ -18,12 +19,14 @@ import { Badge } from '../badge/Badge'
 import { Button } from '../button/Button'
 import { EmptyState } from '../empty-state/EmptyState'
 import { ErrorBanner } from '../error-banner/ErrorBanner'
+import { PersonaTagChip, type PersonaTag } from '../persona-fields'
 import { Popover, PopoverContent, PopoverTrigger } from '../popover/Popover'
 import { SearchInput } from '../search-input/SearchInput'
 import { Skeleton } from '../skeleton/Skeleton'
 
 export type PersonaScope = 'user' | 'organization' | 'system' | 'builtin'
 export type PersonaAccent = 'primary' | 'ai' | 'success' | 'warning' | 'neutral'
+export type PersonaTagFilterMode = 'any' | 'all'
 
 export interface PersonaItem {
   id: string
@@ -32,6 +35,8 @@ export interface PersonaItem {
   scope: PersonaScope
   icon?: LucideIcon
   accent?: PersonaAccent
+  avatarUrl?: string
+  tags?: PersonaTag[]
   isDefault?: boolean
   defaultLocked?: boolean
   rowLocked?: boolean
@@ -71,6 +76,12 @@ export interface PersonaSwitcherLabels {
   scopeLabel: (scope: PersonaScope) => string
   rowLabel: (name: string, scope: string) => string
   searchToNarrow: string
+  filterByTags: string
+  clearFilters: string
+  noMatchForTags: (tags: string[]) => string
+  tagChipLabel: (tag: PersonaTag) => string
+  removeTag: (tag: PersonaTag) => string
+  tagsCount: (count: number) => string
 }
 
 export interface PersonaSwitcherIcons {
@@ -110,6 +121,10 @@ export interface PersonaSwitcherProps {
   disabled?: boolean
   disabledReason?: string
   returnFocusRef?: React.RefObject<HTMLElement | null>
+  tagFilterMode?: PersonaTagFilterMode
+  enableTagFilter?: boolean
+  selectedTags?: string[]
+  onSelectedTagsChange?: (labels: string[]) => void
   labels?: Partial<PersonaSwitcherLabels>
   icons?: PersonaSwitcherIcons
   className?: string
@@ -129,6 +144,10 @@ export interface PersonaPickerScreenProps {
   onRetry?: () => void
   onClose?: () => void
   autoFocusSearch?: boolean
+  tagFilterMode?: PersonaTagFilterMode
+  enableTagFilter?: boolean
+  selectedTags?: string[]
+  onSelectedTagsChange?: (labels: string[]) => void
   labels?: Partial<PersonaSwitcherLabels>
   icons?: PersonaSwitcherIcons
   className?: string
@@ -171,6 +190,12 @@ const defaultLabels: PersonaSwitcherLabels = {
   scopeLabel: (scope) => defaultScopeLabels[scope],
   rowLabel: (name, scope) => `${name} — ${scope}`,
   searchToNarrow: 'Search to narrow the list.',
+  filterByTags: 'Filter by tags',
+  clearFilters: 'Clear filters',
+  noMatchForTags: (tags) => `No personas match the selected tags: ${tags.join(', ')}`,
+  tagChipLabel: (tag) => tag.label,
+  removeTag: (tag) => `Remove ${tag.label}`,
+  tagsCount: (count) => (count === 1 ? '1 tag' : `${count} tags`),
 }
 
 export const PersonaScopeBadge = React.forwardRef<
@@ -220,26 +245,36 @@ const accentStyles: Record<PersonaAccent, React.CSSProperties> = {
 export const PersonaAvatar = React.forwardRef<
   HTMLSpanElement,
   {
-    persona: Pick<PersonaItem, 'name' | 'icon' | 'accent'>
+    persona: Pick<PersonaItem, 'name' | 'icon' | 'accent' | 'avatarUrl'>
     size?: 'sm' | 'md'
     className?: string
   }
 >(function PersonaAvatar({ persona, size = 'md', className }, ref) {
   const Icon = persona.icon
+  const [failedUrl, setFailedUrl] = React.useState<string | null>(null)
   const letter = (persona.name.trim()[0] ?? '?').toUpperCase()
+  const showImage = Boolean(persona.avatarUrl && failedUrl !== persona.avatarUrl)
   return (
     <span
       ref={ref}
       aria-hidden="true"
       data-as="persona-avatar"
+      data-has-image={showImage || undefined}
       className={cn(
-        'flex shrink-0 items-center justify-center rounded-full font-semibold ring-1 ring-[var(--as-border)]',
+        'flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold ring-1 ring-[var(--as-border)]',
         size === 'md' ? 'size-6 text-[11px]' : 'size-5 text-[10px]',
         className,
       )}
       style={accentStyles[persona.accent ?? 'neutral']}
     >
-      {Icon ? (
+      {showImage ? (
+        <img
+          src={persona.avatarUrl}
+          alt=""
+          className="size-full object-cover"
+          onError={() => setFailedUrl(persona.avatarUrl ?? null)}
+        />
+      ) : Icon ? (
         <Icon className={size === 'md' ? 'size-3.5' : 'size-3'} />
       ) : (
         letter
@@ -328,10 +363,40 @@ function personaIsSelectable(persona: PersonaItem): boolean {
 
 function matchesQuery(persona: PersonaItem, term: string): boolean {
   if (!term) return true
-  return [persona.name, persona.description ?? '', persona.replyLanguage ?? '']
+  const tags = (persona.tags ?? []).map((tag) => tag.label).join(' ')
+  return [persona.name, persona.description ?? '', persona.replyLanguage ?? '', tags]
     .join(' ')
     .toLowerCase()
     .includes(term)
+}
+
+function uniquePersonaTags(personas: PersonaItem[]): PersonaTag[] {
+  const seen = new Set<string>()
+  const tags: PersonaTag[] = []
+  for (const persona of personas) {
+    for (const tag of persona.tags ?? []) {
+      const label = tag.label.trim()
+      if (!label) continue
+      const key = label.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      tags.push({ ...tag, label })
+    }
+  }
+  return tags
+}
+
+function personaMatchesTags(
+  persona: PersonaItem,
+  selectedLower: string[],
+  mode: PersonaTagFilterMode,
+): boolean {
+  if (selectedLower.length === 0) return true
+  const labels = new Set(
+    (persona.tags ?? []).map((tag) => tag.label.trim().toLowerCase()),
+  )
+  if (mode === 'all') return selectedLower.every((label) => labels.has(label))
+  return selectedLower.some((label) => labels.has(label))
 }
 
 const scopeOrder: PersonaScope[] = ['user', 'organization', 'system', 'builtin']
@@ -374,6 +439,10 @@ interface PersonaPickerBodyProps {
   onClose?: () => void
   showBack: boolean
   trapFocus?: boolean
+  tagFilterMode?: PersonaTagFilterMode
+  enableTagFilter?: boolean
+  selectedTags?: string[]
+  onSelectedTagsChange?: (labels: string[]) => void
   labels: PersonaSwitcherLabels
   icons: PersonaSwitcherIcons
   searchRef: React.RefObject<HTMLInputElement | null>
@@ -394,6 +463,10 @@ function PersonaPickerBody({
   onClose,
   showBack,
   trapFocus = false,
+  tagFilterMode = 'any',
+  enableTagFilter = true,
+  selectedTags,
+  onSelectedTagsChange,
   labels,
   icons,
   searchRef,
@@ -402,18 +475,52 @@ function PersonaPickerBody({
   const rootRef = React.useRef<HTMLDivElement>(null)
   const currentRowRef = React.useRef<HTMLButtonElement>(null)
   const [search, setSearch] = React.useState('')
+  const [internalSelectedTags, setInternalSelectedTags] = React.useState<string[]>([])
+
+  const activeSelectedTags = selectedTags ?? internalSelectedTags
+  const selectedLower = React.useMemo(
+    () => activeSelectedTags.map((tag) => tag.trim().toLowerCase()).filter(Boolean),
+    [activeSelectedTags],
+  )
+  const tagOptions = React.useMemo(() => uniquePersonaTags(personas), [personas])
+  const showTagFilter = enableTagFilter && tagOptions.length > 0
+
+  const commitSelectedTags = (next: string[]) => {
+    if (selectedTags === undefined) setInternalSelectedTags(next)
+    onSelectedTagsChange?.(next)
+  }
+
+  const toggleTag = (tag: PersonaTag) => {
+    const key = tag.label.trim().toLowerCase()
+    if (selectedLower.includes(key)) {
+      commitSelectedTags(
+        activeSelectedTags.filter((label) => label.trim().toLowerCase() !== key),
+      )
+    } else {
+      commitSelectedTags([...activeSelectedTags, tag.label])
+    }
+  }
+
+  const clearTagFilters = () => commitSelectedTags([])
 
   const term = search.trim().toLowerCase()
   const matching = React.useMemo(
-    () => sortPersonas(personas.filter((persona) => matchesQuery(persona, term))),
-    [personas, term],
+    () =>
+      sortPersonas(
+        personas.filter(
+          (persona) =>
+            matchesQuery(persona, term) &&
+            personaMatchesTags(persona, selectedLower, tagFilterMode),
+        ),
+      ),
+    [personas, term, selectedLower, tagFilterMode],
   )
   const visible = React.useMemo(() => matching.slice(0, 50), [matching])
   const groups = React.useMemo(() => groupPersonas(visible), [visible])
 
   React.useEffect(() => {
     currentRowRef.current?.scrollIntoView({ block: 'nearest' })
-  }, [currentId, visible.length, term])
+  }, [currentId, visible.length, term, selectedLower])
 
   const focusableRows = React.useCallback(() => {
     const root = rootRef.current
@@ -479,6 +586,12 @@ function PersonaPickerBody({
   }
 
   const emptyQuery = term.length > 0
+  const emptyTags = activeSelectedTags.length > 0
+  const emptyMessage = emptyTags
+    ? labels.noMatchForTags(activeSelectedTags)
+    : emptyQuery
+      ? labels.emptyQuery(search.trim())
+      : labels.empty
 
   return (
     <div
@@ -527,6 +640,65 @@ function PersonaPickerBody({
         />
       </div>
 
+      {showTagFilter ? (
+        <div
+          data-as="persona-tag-filter"
+          role="group"
+          aria-label={labels.filterByTags}
+          className="flex flex-col gap-1.5 px-2 pb-2"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--as-muted-fg)]">
+              {labels.filterByTags}
+            </span>
+            {emptyTags ? (
+              <span className="text-[11px] text-[var(--as-muted-fg)]">
+                {labels.tagsCount(activeSelectedTags.length)}
+              </span>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            {tagOptions.map((tag) => {
+              const selected = selectedLower.includes(tag.label.toLowerCase())
+              return (
+                <button
+                  key={tag.label.toLowerCase()}
+                  type="button"
+                  data-persona-tag-filter-option
+                  data-tag={tag.label}
+                  aria-pressed={selected}
+                  aria-label={labels.tagChipLabel(tag)}
+                  title={selected ? labels.removeTag(tag) : undefined}
+                  onClick={() => toggleTag(tag)}
+                  className={cn(
+                    'inline-flex cursor-pointer items-center rounded-full border px-0.5 py-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--as-focus-ring)]',
+                    selected
+                      ? 'border-[var(--as-primary)] bg-[color-mix(in_srgb,var(--as-primary)_12%,transparent)] text-[var(--as-fg)]'
+                      : 'border-[var(--as-border)] bg-[var(--as-surface)] text-[var(--as-muted-fg)] hover:bg-[var(--as-secondary)]',
+                  )}
+                >
+                  <PersonaTagChip
+                    tag={tag}
+                    className="border-0 bg-transparent px-1 text-inherit"
+                  />
+                </button>
+              )
+            })}
+            {emptyTags ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-6 px-1.5 text-[10px]"
+                onClick={clearTagFilters}
+              >
+                {labels.clearFilters}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
       {error ? (
         <div className="px-2 pb-2">
           <ErrorBanner
@@ -556,10 +728,15 @@ function PersonaPickerBody({
           </div>
         ) : matching.length === 0 ? (
           <EmptyState
-            icon={emptyQuery ? Search : (icons.empty ?? UserRound)}
-            title={
-              emptyQuery ? labels.emptyQuery(search.trim()) : labels.empty
+            role={emptyTags ? 'status' : undefined}
+            icon={
+              emptyQuery
+                ? Search
+                : emptyTags
+                  ? Filter
+                  : (icons.empty ?? UserRound)
             }
+            title={emptyMessage}
             action={
               emptyQuery ? (
                 <Button
@@ -572,6 +749,18 @@ function PersonaPickerBody({
                   }}
                 >
                   {labels.clearSearch}
+                </Button>
+              ) : emptyTags ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    clearTagFilters()
+                    searchRef.current?.focus()
+                  }}
+                >
+                  {labels.clearFilters}
                 </Button>
               ) : undefined
             }
@@ -597,10 +786,13 @@ function PersonaPickerBody({
                     const selectable = personaIsSelectable(persona)
                     const descriptionId = `${uid}-description-${persona.id}`
                     const metaId = `${uid}-meta-${persona.id}`
+                    const tagsId = `${uid}-tags-${persona.id}`
+                    const hasTags = Boolean(persona.tags && persona.tags.length > 0)
                     const describedBy =
                       [
                         persona.description ? descriptionId : null,
                         persona.replyLanguage || persona.toolsSummary ? metaId : null,
+                        hasTags ? tagsId : null,
                       ]
                         .filter(Boolean)
                         .join(' ') || undefined
@@ -679,6 +871,19 @@ function PersonaPickerBody({
                                 {persona.toolsSummary ? (
                                   <span>{persona.toolsSummary}</span>
                                 ) : null}
+                              </span>
+                            ) : null}
+                            {hasTags && persona.tags ? (
+                              <span
+                                id={tagsId}
+                                className="flex flex-wrap items-center gap-1"
+                              >
+                                {persona.tags.map((tag, tagIndex) => (
+                                  <PersonaTagChip
+                                    key={`${tag.label}-${tagIndex}`}
+                                    tag={tag}
+                                  />
+                                ))}
                               </span>
                             ) : null}
                           </span>
@@ -790,6 +995,10 @@ export const PersonaPickerScreen = React.forwardRef<
     onRetry,
     onClose,
     autoFocusSearch = true,
+    tagFilterMode = 'any',
+    enableTagFilter = true,
+    selectedTags,
+    onSelectedTagsChange,
     labels: labelsProp,
     icons: iconsProp,
     className,
@@ -832,6 +1041,10 @@ export const PersonaPickerScreen = React.forwardRef<
         onRetry={onRetry}
         onClose={onClose}
         showBack={Boolean(onClose)}
+        tagFilterMode={tagFilterMode}
+        enableTagFilter={enableTagFilter}
+        selectedTags={selectedTags}
+        onSelectedTagsChange={onSelectedTagsChange}
         labels={labels}
         icons={icons}
         searchRef={searchRef}
@@ -859,6 +1072,10 @@ export const PersonaSwitcher = React.forwardRef<HTMLDivElement, PersonaSwitcherP
       disabled = false,
       disabledReason,
       returnFocusRef,
+      tagFilterMode = 'any',
+      enableTagFilter = true,
+      selectedTags,
+      onSelectedTagsChange,
       labels: labelsProp,
       icons: iconsProp,
       className,
@@ -932,6 +1149,10 @@ export const PersonaSwitcher = React.forwardRef<HTMLDivElement, PersonaSwitcherP
                 error={error}
                 onRetry={onRetry}
                 onClose={closeAndRestore}
+                tagFilterMode={tagFilterMode}
+                enableTagFilter={enableTagFilter}
+                selectedTags={selectedTags}
+                onSelectedTagsChange={onSelectedTagsChange}
                 labels={labels}
                 icons={icons}
               />
@@ -995,6 +1216,10 @@ export const PersonaSwitcher = React.forwardRef<HTMLDivElement, PersonaSwitcherP
                 onRetry={onRetry}
                 showBack={false}
                 trapFocus
+                tagFilterMode={tagFilterMode}
+                enableTagFilter={enableTagFilter}
+                selectedTags={selectedTags}
+                onSelectedTagsChange={onSelectedTagsChange}
                 labels={labels}
                 icons={icons}
                 searchRef={searchRef}

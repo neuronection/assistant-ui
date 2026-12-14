@@ -7,7 +7,9 @@ the app owns personas, defaults, resolution, API calls, routing and i18n.
 
 The picker is a **grouped dialog**, not a combobox: rows are native buttons with
 scope/default/pending/archived markers and row-level actions, and the search
-field inside the dialog filters name, description and reply language.
+field inside the dialog filters name, description, reply language and tag
+labels. Personas may render an avatar image and tag chips, and the picker adds
+a multi-select tag filter bar derived from the personas' tags.
 
 ## import
 
@@ -41,9 +43,17 @@ import {
 | `disabled` | `boolean` | `false` | Offline/loading gate: the trigger cannot open the picker. |
 | `disabledReason` | `string` | — | Trigger `title` explaining the disabled state. |
 | `returnFocusRef` | `RefObject<HTMLElement \| null>` | — | Inline variant: focus target after select/back (e.g. the composer); defaults to the trigger. |
+| `tagFilterMode` | `'any' \| 'all'` | `'any'` | `any`: a persona matches when it has any selected tag; `all`: it must have every selected tag. |
+| `enableTagFilter` | `boolean` | `true` | Shows the tag filter bar when at least one persona has tags; `false` hides it. |
+| `selectedTags` | `string[]` | — | Controlled selected tag labels. When omitted the picker keeps its own selection. |
+| `onSelectedTagsChange` | `(labels: string[]) => void` | — | Called with the next selected tag labels (canonical first-seen label casing). |
 | `labels` | `Partial<PersonaSwitcherLabels>` | — | All strings, including scope labels and function labels. |
 | `icons` | `PersonaSwitcherIcons` | — | Optional Lucide icons. |
 | `className` | `string` | — | Merged onto the root. |
+
+`PersonaPickerScreenProps` accepts the same props minus `variant`, `size`,
+`disabled`, `disabledReason` and `returnFocusRef`, plus `onClose` and
+`autoFocusSearch`.
 
 `PersonaItem`:
 
@@ -53,8 +63,10 @@ import {
 | `name` | `string` | Authored data, never `t()`; rendered in a `<bdi>`. |
 | `description` | `string` | One-line description, also used by search. |
 | `scope` | `'user' \| 'organization' \| 'system' \| 'builtin'` | Group and scope badge. |
-| `icon` | `LucideIcon` | Decorative avatar glyph. |
+| `icon` | `LucideIcon` | Decorative avatar glyph (fallback when no avatar image or the image errors). |
 | `accent` | `'primary' \| 'ai' \| 'success' \| 'warning' \| 'neutral'` | Token accent for the avatar. |
+| `avatarUrl` | `string` | Optional avatar data URL (`data:image/(png\|jpeg\|webp);base64,...`), rendered as an `<img>` with `alt=""`; falls back to `icon`/letter on error. |
+| `tags` | `PersonaTag[]` | Optional tags `{ label, icon?, imageUrl? }`; rendered as chips and used for tag filtering and search. Labels are authored data. |
 | `isDefault` | `boolean` | Default marker and sort-first within the group. |
 | `defaultLocked` | `boolean` | With `isDefault`, renders “Managed by your organization”. |
 | `rowLocked` | `boolean` | Read-only row; Duplicate is offered when `copyable` is not `false`. |
@@ -81,8 +93,15 @@ never fetches, never resolves defaults and never writes a persona.
 - grouping is `Yours → Organization → System → Built-in`; default rows sort
   first inside their group, then alphabetical; at most 50 rows render and
   “Search to narrow” appears when more were filtered
-- search matches name, description and reply-language endonym; a no-match state
-  names the query and offers Clear
+- search matches name, description, reply-language endonym and tag labels;
+  search and tag filters combine with AND across dimensions; a no-match state
+  names the query or selected tags and offers Clear / Clear filters
+- tag filter options are derived from `personas` in first-seen order with
+  case-insensitive dedupe; labels are authored data and never translated;
+  the bar is omitted when no persona has tags or `enableTagFilter` is false.
+  Chips are `aria-pressed` toggle buttons; multi-select uses `any` (default)
+  or `all` matching. `selectedTags`/`onSelectedTagsChange` provide the
+  controlled form; without `selectedTags` the selection is internal.
 - `archived`/`unavailable` rows are disabled; `rowLocked` rows stay usable
 - `forwardRef` lands on the root (`PersonaSwitcher` / `PersonaPickerScreen`).
 
@@ -91,8 +110,10 @@ never fetches, never resolves defaults and never writes a persona.
 All copy comes from `labels` (partial merge over English defaults). Function
 labels: `trigger(name)`, `pendingNote(name)`, `makeDefault(name)`,
 `duplicate(name)`, `scopeLabel(scope)`, `rowLabel(name, scope)`,
-`replyLanguage(language)`, `emptyQuery(query)`. Persona names and descriptions
-are data and are never translated by the library. `scopeLabel` supplies the
+`replyLanguage(language)`, `emptyQuery(query)`, `noMatchForTags(tags)`,
+`tagChipLabel(tag)`, `removeTag(tag)`, `tagsCount(n)`. Tag-filter strings:
+`filterByTags`, `clearFilters`. Persona names, descriptions and tag labels are
+data and are never translated by the library. `scopeLabel` supplies the
 product's scope term (“Yours”, “Organization”, “System”, “Built-in”) for both
 the group heading and the badge.
 
@@ -126,6 +147,41 @@ the group heading and the badge.
 />
 ```
 
+```tsx
+const [selectedTags, setSelectedTags] = useState<string[]>([])
+
+<PersonaSwitcher
+  personas={personas}
+  currentId={session.personaId}
+  onSelect={switchPersona}
+  tagFilterMode="all"
+  selectedTags={selectedTags}
+  onSelectedTagsChange={setSelectedTags}
+  labels={{
+    filterByTags: t('personas.filterByTags'),
+    clearFilters: t('personas.clearFilters'),
+    noMatchForTags: (tags) => t('personas.noMatchForTags', { tags: tags.join(', ') }),
+  }}
+/>
+```
+
+`personas` entries can carry `avatarUrl` and `tags`:
+
+```tsx
+const personas = [
+  {
+    id: 'coach',
+    name: 'Interview coach',
+    scope: 'user',
+    avatarUrl: 'data:image/webp;base64,...',
+    tags: [
+      { label: 'Research', icon: '🔎' },
+      { label: 'Care', imageUrl: 'data:image/png;base64,...' },
+    ],
+  },
+]
+```
+
 ## accessibility
 
 The trigger is a real button named `Persona: {name}. Change persona`; it is
@@ -134,16 +190,22 @@ never avatar-only. The popover is a focus-trapped `role="dialog"` named
 outside interaction closes it. The inline variant is a labelled `role="region"`
 with Back, and selection/Back return focus to `returnFocusRef` (or the
 trigger). Rows are native buttons with `aria-current`, an accessible name of
-name + scope, and description/tool summary wired through `aria-describedby`.
-ArrowDown/ArrowUp/Home/End walk rows; Enter on the search field selects the
-first enabled row; the current row scrolls into view. The panel width is
-`min(22.5rem, calc(100vw - 2rem))` and the middle list scrolls internally, so
-the 320 px rail stays readable. Clean under jest-axe closed, open, loading,
-empty, error and RTL; see [accessibility.md](../accessibility.md).
+name + scope, and description/tool summary/tag chips wired through
+`aria-describedby`; tag chips contain no nested interactive elements. The tag
+filter bar is a labelled `role="group"` of native `aria-pressed` toggle
+buttons with a focus ring; selections update `aria-pressed`, Enter/Space
+activate a chip, Tab reaches chips in DOM order and ArrowDown moves to the
+first enabled row. Filter-empty states announce `noMatchForTags` through a
+`role="status"` live region. ArrowDown/ArrowUp/Home/End walk rows; Enter on
+the search field selects the first enabled row; the current row scrolls into
+view. The panel width is `min(22.5rem, calc(100vw - 2rem))` and the middle
+list scrolls internally, so the 320 px rail stays readable. Clean under
+jest-axe closed, open, loading, empty, error, inline, RTL and with tag filters
+active or empty; see [accessibility.md](../accessibility.md).
 
 ## related
 
-[`profile-switcher`](./profile-switcher.md), [`combobox`](./combobox.md),
-[`search-input`](./search-input.md), [`badge`](./badge.md),
-[`empty-state`](./empty-state.md), [`error-banner`](./error-banner.md),
-[`skeleton`](./skeleton.md).
+[`profile-switcher`](./profile-switcher.md), [`persona-fields`](./persona-fields.md),
+[`combobox`](./combobox.md), [`search-input`](./search-input.md),
+[`badge`](./badge.md), [`empty-state`](./empty-state.md),
+[`error-banner`](./error-banner.md), [`skeleton`](./skeleton.md).
