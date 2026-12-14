@@ -3,7 +3,7 @@
 Layout and validation shell for editing one admin resource. The app composes
 the fields; the shell owns the page structure, controlled `mode`, dirty /
 saving / saved / error / validation slots and the save/cancel affordances. It
-never persists anything and imposes no single persistence model (ADR-0080).
+never persists anything and imposes no single persistence model.
 
 ## import
 
