@@ -11,5 +11,7 @@ export {
   type PersonaSwitcherIcons,
   type PersonaSwitcherLabels,
   type PersonaSwitcherProps,
+  type PersonaTagFilterMode,
   type PersonaTriggerProps,
 } from './PersonaSwitcher'
+export type { PersonaTag } from '../persona-fields'

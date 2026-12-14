@@ -395,6 +395,10 @@
       "types": "./dist/persona-switcher.d.ts",
       "import": "./dist/persona-switcher.js"
     },
+    "./persona-fields": {
+      "types": "./dist/persona-fields.d.ts",
+      "import": "./dist/persona-fields.js"
+    },
     "./template-prompt-field": {
       "types": "./dist/template-prompt-field.d.ts",
       "import": "./dist/template-prompt-field.js"
