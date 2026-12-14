@@ -994,6 +994,16 @@ export {
   type PersonaTagEditorProps,
 } from './components/persona-fields'
 export {
+  PersonaCard,
+  PersonaCardGrid,
+  type PersonaCardGridIcons,
+  type PersonaCardGridLabels,
+  type PersonaCardGridProps,
+  type PersonaCardItem,
+  type PersonaCardProps,
+  type PersonaCardStatusTone,
+} from './components/persona-list'
+export {
   TemplatePromptField,
   type TemplatePromptFieldLabels,
   type TemplatePromptFieldProps,

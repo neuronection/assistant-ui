@@ -104,6 +104,7 @@ export const entry: Record<string, string> = {
   'profile-switcher': 'src/components/profile-switcher/index.ts',
   'persona-switcher': 'src/components/persona-switcher/index.ts',
   'persona-fields': 'src/components/persona-fields/index.ts',
+  'persona-list': 'src/components/persona-list/index.ts',
   'template-prompt-field': 'src/components/template-prompt-field/index.ts',
   'tool-access-matrix': 'src/components/tool-access-matrix/index.ts',
   'provider-form': 'src/components/provider-form/index.ts',

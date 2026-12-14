@@ -115,19 +115,28 @@ describe('PersonaSwitcher', () => {
       name: /Persona: General assistant\. Change persona/,
     })
     expect(trigger).toHaveTextContent('General assistant')
+    expect(trigger).not.toHaveTextContent('Pending')
+    expect(trigger).not.toHaveAttribute('title')
     expect(trigger).toHaveAttribute('aria-haspopup', 'dialog')
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('shows the pending persona in the trigger without flipping the active one', () => {
+  it('shows the pending persona identity in the trigger with the pending badge and note', () => {
     renderSwitcher({ pendingId: 'mine' })
     const trigger = screen.getByRole('button', {
-      name: /Persona: General assistant\. Change persona/,
+      name: /Persona: Interview coach\. Change persona/,
     })
-    expect(trigger).toHaveTextContent('General assistant')
+    expect(trigger).toHaveTextContent('Interview coach')
+    expect(trigger).not.toHaveTextContent('General assistant')
     expect(trigger).toHaveTextContent('Pending')
-    expect(trigger.getAttribute('aria-label')).toContain('Pending: Interview coach')
+    expect(trigger.getAttribute('aria-label')).toContain(
+      'Pending: Interview coach — applies from your next message',
+    )
+    expect(trigger).toHaveAttribute(
+      'title',
+      expect.stringContaining('Pending: Interview coach'),
+    )
   })
 
   it('groups rows, marks current/default and shows scope, description and language', async () => {

@@ -29,7 +29,7 @@ import {
 | --- | --- | --- | --- |
 | `personas` | `PersonaItem[]` | — | Rows, grouped by scope in the component. |
 | `currentId` | `string \| null` | — | Active persona id; `null` falls back to the first row for the trigger. |
-| `pendingId` | `string \| null` | `null` | Chosen-but-not-yet-applied persona; the trigger keeps the active name and adds the Pending marker. |
+| `pendingId` | `string \| null` | `null` | Chosen-but-not-yet-applied persona; the trigger shows the pending persona avatar and name with the Pending marker and pending note. |
 | `onSelect` | `(persona: PersonaItem) => void` | — | Row selection. The app applies it from the next message. |
 | `onSetDefault` | `(persona: PersonaItem) => void` | — | Enables the per-row “Make default” action. |
 | `onManage` | `() => void` | — | Footer “Manage personas”. |
@@ -78,10 +78,14 @@ import {
 
 `PersonaTrigger` accepts `persona`, `pendingPersona`, `size`, `labels`, `icons`
 and native button props; it renders a real button named
-`Persona: {name}. Change persona`. `PersonaAvatar` is decorative
-(`aria-hidden`). `PersonaScopeBadge` renders a scope chip with an optional
-label. `PersonaPickerScreen` renders the same picker as an inline
-`role="region"` (bubble), with an optional Back control.
+`Persona: {name}. Change persona`. When `pendingPersona` is provided the
+trigger visibly shows the pending persona avatar and name, the Pending badge,
+and the pending note appended to its accessible name (`aria-label`) and
+`title` (e.g. `Persona: Research. Change persona Pending: Research — applies
+from your next message`). `PersonaAvatar` is decorative (`aria-hidden`).
+`PersonaScopeBadge` renders a scope chip with an optional label.
+`PersonaPickerScreen` renders the same picker as an inline `role="region"`
+(bubble), with an optional Back control.
 
 ## controlled contract
 
@@ -185,7 +189,9 @@ const personas = [
 ## accessibility
 
 The trigger is a real button named `Persona: {name}. Change persona`; it is
-never avatar-only. The popover is a focus-trapped `role="dialog"` named
+never avatar-only. With a pending persona the button shows the pending avatar
+and name, the Pending badge, and the pending note in both `aria-label` and
+`title`. The popover is a focus-trapped `role="dialog"` named
 “Choose a persona” with Escape closing and focus returning to the trigger;
 outside interaction closes it. The inline variant is a labelled `role="region"`
 with Back, and selection/Back return focus to `returnFocusRef` (or the

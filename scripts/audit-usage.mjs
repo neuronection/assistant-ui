@@ -168,6 +168,8 @@ const LIBRARY_COMPONENTS = [
   'PersonaAvatarPicker',
   'PersonaTagEditor',
   'PersonaTagChip',
+  'PersonaCardGrid',
+  'PersonaCard',
   'TemplatePromptField',
   'ToolAccessMatrix',
   'ProviderForm',
