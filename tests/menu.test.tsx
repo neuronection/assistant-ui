@@ -2,7 +2,15 @@ import { describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'jest-axe'
-import { ActionMenu, Menu, MenuContent, MenuItem, MenuTrigger } from '../src/components/menu/Menu'
+import {
+  ActionMenu,
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuTrigger,
+} from '../src/components/menu/Menu'
 import { ContextMenu, type ContextMenuEntry } from '../src/components/context-menu/ContextMenu'
 import { Trash2, EllipsisVertical } from 'lucide-react'
 import { Button } from '../src/components/button/Button'
@@ -258,5 +266,65 @@ describe('ActionMenu / MenuItem highlight', () => {
     await user.click(screen.getByRole('button', { name: /actions for/i }))
     const menu = await screen.findByRole('menu')
     expect(await axe(menu)).toHaveNoViolations()
+  })
+})
+
+describe('MenuRadioGroup / MenuRadioItem', () => {
+  it('renders menuitemradio checked state and selects with keyboard', async () => {
+    const user = userEvent.setup()
+    const onValueChange = vi.fn()
+    render(
+      <Menu>
+        <MenuTrigger asChild>
+          <Button variant="outline">Locale</Button>
+        </MenuTrigger>
+        <MenuContent>
+          <MenuRadioGroup value="en" onValueChange={onValueChange}>
+            <MenuRadioItem value="en">English</MenuRadioItem>
+            <MenuRadioItem value="el">Ελληνικά</MenuRadioItem>
+          </MenuRadioGroup>
+        </MenuContent>
+      </Menu>,
+    )
+    await user.click(screen.getByRole('button', { name: 'Locale' }))
+    const english = await screen.findByRole('menuitemradio', { name: 'English' })
+    expect(english).toHaveAttribute('aria-checked', 'true')
+    const greek = screen.getByRole('menuitemradio', { name: 'Ελληνικά' })
+    expect(greek).toHaveAttribute('aria-checked', 'false')
+    greek.focus()
+    await user.keyboard('{Enter}')
+    expect(onValueChange).toHaveBeenCalledWith('el')
+    expect(await axe(document.body, { rules: { region: { enabled: false } } })).toHaveNoViolations()
+  })
+
+  it('supports disabled radio items and arrow navigation', async () => {
+    const user = userEvent.setup()
+    render(
+      <Menu>
+        <MenuTrigger asChild>
+          <Button variant="outline">Locale</Button>
+        </MenuTrigger>
+        <MenuContent>
+          <MenuRadioGroup value="a" onValueChange={() => {}}>
+            <MenuRadioItem value="a">Alpha</MenuRadioItem>
+            <MenuRadioItem value="b" disabled>
+              Blocked
+            </MenuRadioItem>
+            <MenuRadioItem value="c">Gamma</MenuRadioItem>
+          </MenuRadioGroup>
+        </MenuContent>
+      </Menu>,
+    )
+    await user.click(screen.getByRole('button', { name: 'Locale' }))
+    await screen.findByRole('menuitemradio', { name: 'Alpha' })
+    expect(screen.getByRole('menuitemradio', { name: 'Blocked' })).toHaveAttribute(
+      'data-disabled',
+    )
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('menuitemradio', { name: 'Alpha' })).toHaveFocus()
+    await user.keyboard('{ArrowDown}')
+    expect(screen.getByRole('menuitemradio', { name: 'Gamma' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 })

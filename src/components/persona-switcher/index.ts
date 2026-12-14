@@ -15,3 +15,17 @@ export {
   type PersonaTriggerProps,
 } from './PersonaSwitcher'
 export type { PersonaTag } from '../persona-fields'
+export {
+  isSafePersonaHref,
+  isSafePersonaImageUrl,
+  matchesPersonaQuery,
+  personaActionRules,
+  personaIsSelectable,
+  personaMatchesTags,
+  safePersonaHref,
+  safePersonaImageUrl,
+  uniquePersonaTags,
+  type PersonaActionRuleInput,
+  type PersonaActionRules,
+  type PersonaTagLike,
+} from '../../lib/persona'

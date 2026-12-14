@@ -403,6 +403,18 @@
       "types": "./dist/persona-list.d.ts",
       "import": "./dist/persona-list.js"
     },
+    "./persona-locales": {
+      "types": "./dist/persona-locales.d.ts",
+      "import": "./dist/persona-locales.js"
+    },
+    "./persona-switch-strip": {
+      "types": "./dist/persona-switch-strip.d.ts",
+      "import": "./dist/persona-switch-strip.js"
+    },
+    "./persona-version-history": {
+      "types": "./dist/persona-version-history.d.ts",
+      "import": "./dist/persona-version-history.js"
+    },
     "./template-prompt-field": {
       "types": "./dist/template-prompt-field.d.ts",
       "import": "./dist/template-prompt-field.js"

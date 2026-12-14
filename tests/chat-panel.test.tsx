@@ -122,6 +122,9 @@ describe('ChatDrawer', () => {
       />,
     )
     const handle = screen.getByRole('separator', { name: 'Resize chat panel' })
+    expect(handle).toHaveAttribute('aria-valuenow', '480')
+    expect(handle).toHaveAttribute('aria-valuemin', '320')
+    expect(handle).toHaveAttribute('aria-valuemax', '860')
     handle.focus()
     await user.keyboard('{ArrowLeft}')
     expect(onWidthChange).toHaveBeenLastCalledWith(496)

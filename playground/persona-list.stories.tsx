@@ -129,3 +129,73 @@ export const Dark = () => (
     />
   </div>
 )
+
+export const DeepLinks = () => (
+  <div style={{ maxWidth: 960, padding: 24 }}>
+    <PersonaCardGrid
+      personas={personas}
+      hrefFor={(persona) => `#/settings/personas/${persona.id}`}
+      onOpen={noop}
+      labels={{ viewNamed: (name) => `View ${name}` }}
+      onDuplicate={noop}
+      onSetDefault={noop}
+      onDelete={noop}
+    />
+  </div>
+)
+
+export const LifecycleActions = () => (
+  <div style={{ maxWidth: 960, padding: 24 }}>
+    <PersonaCardGrid
+      personas={personas.map((persona) =>
+        persona.id === 'interview'
+          ? { ...persona, busyAction: 'publish' }
+          : persona.id === 'general'
+            ? { ...persona, locked: true }
+            : persona,
+      )}
+      onOpen={noop}
+      onCreate={noop}
+      onDuplicate={noop}
+      onSetDefault={noop}
+      onDelete={noop}
+      onArchive={noop}
+      onPublish={noop}
+      onLock={noop}
+      onUnlock={noop}
+      onVersionHistory={noop}
+    />
+  </div>
+)
+
+export const FilteredAndPaginated = () => (
+  <div style={{ maxWidth: 960, padding: 24 }}>
+    <PersonaCardGrid
+      personas={personas}
+      onOpen={noop}
+      onCreate={noop}
+      searchable
+      enableTagFilter
+      toolbar={<div style={{ fontSize: 12 }}>Toolbar slot</div>}
+      footer={
+        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12 }}>
+          <span>5 personas</span>
+          <span>Page 1 of 1</span>
+        </div>
+      }
+    />
+  </div>
+)
+
+export const Rtl = () => (
+  <div dir="rtl" style={{ maxWidth: 960, padding: 24 }}>
+    <PersonaCardGrid
+      personas={personas}
+      onOpen={noop}
+      onDuplicate={noop}
+      onSetDefault={noop}
+      onDelete={noop}
+      onVersionHistory={noop}
+    />
+  </div>
+)

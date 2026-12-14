@@ -1,15 +1,36 @@
 import * as React from 'react'
 import { Plus, Trash2, Upload, UserRound, X, type LucideIcon } from 'lucide-react'
 
+import { findLocaleOption, localeOptions } from '../../lib/languages'
+import { isSafePersonaImageUrl, safePersonaImageUrl, type PersonaTagLike } from '../../lib/persona'
 import { cn } from '../../lib/utils'
 import { Button } from '../button/Button'
+import { Combobox, type ComboboxOption } from '../combobox/Combobox'
 import { Input } from '../input/Input'
 
-export interface PersonaTag {
+export interface PersonaTag extends PersonaTagLike {
   label: string
   icon?: string
   imageUrl?: string
 }
+
+export const PERSONA_ACCENTS = [
+  'primary',
+  'ai',
+  'success',
+  'warning',
+  'neutral',
+] as const
+export type PersonaAccent = (typeof PERSONA_ACCENTS)[number]
+
+export const PERSONA_NAME_MAX = 40
+export const PERSONA_DESCRIPTION_MAX = 120
+export const PERSONA_LANGUAGE_NOTES_MAX = 500
+export const PERSONA_PROMPT_SOFT_MAX = 4000
+export const PERSONA_PROMPT_HARD_MAX = 8192
+export const PERSONA_LOCALE_NAME_MAX = 40
+export const PERSONA_LOCALE_DESCRIPTION_MAX = 120
+export const PERSONA_LOCALE_LANGUAGE_NOTES_MAX = 500
 
 export const PERSONA_AVATAR_SIZE = 128
 export const PERSONA_AVATAR_MAX_BYTES = 96 * 1024
@@ -18,6 +39,9 @@ export const PERSONA_TAG_IMAGE_MAX_BYTES = 32 * 1024
 export const PERSONA_TAG_LABEL_MAX = 32
 export const PERSONA_TAG_ICON_MAX = 16
 export const PERSONA_MAX_TAGS = 8
+export const PERSONA_IMAGE_MAX_SOURCE_BYTES = 5 * 1024 * 1024
+export const PERSONA_IMAGE_MAX_SOURCE_DIMENSION = 4096
+export const PERSONA_IMAGE_MAX_SOURCE_PIXELS = 16_000_000
 
 export type PersonaImageErrorCode = 'unsupported' | 'too-large' | 'decode'
 
@@ -35,11 +59,121 @@ export interface EncodeImageFileOptions {
   size: number
   maxBytes: number
   quality?: number
+  maxSourceBytes?: number
+  maxSourceDimension?: number
+  maxSourcePixels?: number
 }
 
-type PersonaFieldAccent = 'primary' | 'ai' | 'success' | 'warning' | 'neutral'
+type PersonaFieldAccent = PersonaAccent
 
 const allowedImageTypes = ['image/png', 'image/jpeg', 'image/webp']
+
+interface ImageHeaderInfo {
+  width: number
+  height: number
+  animated?: boolean
+}
+
+function asciiAt(bytes: Uint8Array, start: number, length: number): string {
+  let result = ''
+  for (let index = 0; index < length; index++) {
+    result += String.fromCharCode(bytes[start + index] ?? 0)
+  }
+  return result
+}
+
+function containsAscii(bytes: Uint8Array, needle: string): boolean {
+  for (let index = 0; index <= bytes.length - needle.length; index++) {
+    let matched = true
+    for (let offset = 0; offset < needle.length; offset++) {
+      if (bytes[index + offset] !== needle.charCodeAt(offset)) {
+        matched = false
+        break
+      }
+    }
+    if (matched) return true
+  }
+  return false
+}
+
+async function readImageHeader(file: File): Promise<ImageHeaderInfo | null> {
+  if (typeof file.slice !== 'function') return null
+  const head = file.slice(0, 65536)
+  if (typeof head.arrayBuffer !== 'function') return null
+  let buffer: ArrayBuffer
+  try {
+    buffer = await head.arrayBuffer()
+  } catch {
+    return null
+  }
+  const bytes = new Uint8Array(buffer)
+  const view = new DataView(buffer)
+  if (
+    bytes.length >= 24 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47
+  ) {
+    const width = view.getUint32(16)
+    const height = view.getUint32(20)
+    return { width, height, animated: containsAscii(bytes, 'acTL') }
+  }
+  if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+    let offset = 2
+    while (offset + 9 < bytes.length) {
+      if (bytes[offset] !== 0xff) {
+        offset += 1
+        continue
+      }
+      while (offset < bytes.length && bytes[offset] === 0xff) offset += 1
+      const marker = bytes[offset] ?? 0
+      offset += 1
+      if (marker === 0xd8 || marker === 0xd9 || (marker >= 0xd0 && marker <= 0xd7)) {
+        continue
+      }
+      if (offset + 1 >= bytes.length) break
+      const length = view.getUint16(offset)
+      if (
+        marker >= 0xc0 &&
+        marker <= 0xcf &&
+        marker !== 0xc4 &&
+        marker !== 0xc8 &&
+        marker !== 0xcc
+      ) {
+        if (offset + 6 >= bytes.length) break
+        const height = view.getUint16(offset + 3)
+        const width = view.getUint16(offset + 5)
+        return { width, height }
+      }
+      if (length < 2) break
+      offset += length
+    }
+  }
+  if (
+    bytes.length >= 30 &&
+    asciiAt(bytes, 0, 4) === 'RIFF' &&
+    asciiAt(bytes, 8, 4) === 'WEBP'
+  ) {
+    const fourcc = asciiAt(bytes, 12, 4)
+    if (fourcc === 'VP8X') {
+      const flags = bytes[20] ?? 0
+      const width = 1 + ((bytes[24] ?? 0) | ((bytes[25] ?? 0) << 8) | ((bytes[26] ?? 0) << 16))
+      const height = 1 + ((bytes[27] ?? 0) | ((bytes[28] ?? 0) << 8) | ((bytes[29] ?? 0) << 16))
+      return { width, height, animated: (flags & 0x02) !== 0 }
+    }
+    if (fourcc === 'VP8 ') {
+      const width = view.getUint16(26, true) & 0x3fff
+      const height = view.getUint16(28, true) & 0x3fff
+      return { width, height }
+    }
+    if (fourcc === 'VP8L' && bytes[20] === 0x2f) {
+      const bits = view.getUint32(21, true)
+      return { width: (bits & 0x3fff) + 1, height: ((bits >> 14) & 0x3fff) + 1 }
+    }
+  }
+  return null
+}
 
 export function isPersonaImageType(type: string): boolean {
   return allowedImageTypes.includes(type)
@@ -78,11 +212,36 @@ export async function encodeImageFile(
   options: EncodeImageFileOptions,
 ): Promise<string> {
   if (!isPersonaImageType(file.type)) throw new PersonaImageError('unsupported')
+  const maxSourceBytes = options.maxSourceBytes ?? PERSONA_IMAGE_MAX_SOURCE_BYTES
+  const maxSourceDimension =
+    options.maxSourceDimension ?? PERSONA_IMAGE_MAX_SOURCE_DIMENSION
+  const maxSourcePixels = options.maxSourcePixels ?? PERSONA_IMAGE_MAX_SOURCE_PIXELS
+  if (file.size > maxSourceBytes) throw new PersonaImageError('too-large')
+  const header = await readImageHeader(file)
+  if (header) {
+    if (header.animated) throw new PersonaImageError('unsupported')
+    if (
+      !header.width ||
+      !header.height ||
+      header.width > maxSourceDimension ||
+      header.height > maxSourceDimension ||
+      header.width * header.height > maxSourcePixels
+    ) {
+      throw new PersonaImageError('too-large')
+    }
+  }
   const dataUrl = await readFileAsDataUrl(file)
   const image = await loadImage(dataUrl)
   const width = image.naturalWidth || image.width
   const height = image.naturalHeight || image.height
   if (!width || !height) throw new PersonaImageError('decode')
+  if (
+    width > maxSourceDimension ||
+    height > maxSourceDimension ||
+    width * height > maxSourcePixels
+  ) {
+    throw new PersonaImageError('too-large')
+  }
   const canvas = document.createElement('canvas')
   canvas.width = options.size
   canvas.height = options.size
@@ -156,6 +315,7 @@ export interface PersonaTagChipProps
 
 export const PersonaTagChip = React.forwardRef<HTMLSpanElement, PersonaTagChipProps>(
   function PersonaTagChip({ tag, size = 'sm', className, ...props }, ref) {
+    const safeImageUrl = safePersonaImageUrl(tag.imageUrl)
     return (
       <span
         ref={ref}
@@ -168,9 +328,9 @@ export const PersonaTagChip = React.forwardRef<HTMLSpanElement, PersonaTagChipPr
         )}
         {...props}
       >
-        {tag.imageUrl ? (
+        {safeImageUrl ? (
           <img
-            src={tag.imageUrl}
+            src={safeImageUrl}
             alt=""
             aria-hidden="true"
             className="size-3 shrink-0 rounded-[3px] object-cover"
@@ -219,6 +379,7 @@ export interface PersonaAvatarPickerProps
   extends Omit<React.ComponentProps<'div'>, 'onChange' | 'children'> {
   value: string | null
   icon?: LucideIcon
+  name?: string
   accent?: PersonaFieldAccent
   onChange: (dataUrl: string | null) => void
   labels?: Partial<PersonaAvatarPickerLabels>
@@ -233,6 +394,7 @@ export const PersonaAvatarPicker = React.forwardRef<
   {
     value,
     icon: Icon,
+    name,
     accent = 'neutral',
     onChange,
     labels: labelsProp,
@@ -254,7 +416,9 @@ export const PersonaAvatarPicker = React.forwardRef<
   const [busy, setBusy] = React.useState(false)
   const [failedValue, setFailedValue] = React.useState<string | null>(null)
 
-  const showImage = Boolean(value && failedValue !== value)
+  const safeValue = safePersonaImageUrl(value)
+  const initial = (name ?? '').trim().slice(0, 1).toUpperCase()
+  const showImage = Boolean(safeValue && failedValue !== value)
 
   const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0]
@@ -268,7 +432,7 @@ export const PersonaAvatarPicker = React.forwardRef<
     setBusy(true)
     try {
       const encoded = await (encodeProp ?? defaultAvatarEncode)(file)
-      if (!/^data:image\/(png|jpeg|webp);base64,/.test(encoded)) {
+      if (!isSafePersonaImageUrl(encoded)) {
         setError(labels.errorReadFailed)
         return
       }
@@ -311,13 +475,15 @@ export const PersonaAvatarPicker = React.forwardRef<
         >
           {showImage ? (
             <img
-              src={value ?? ''}
+              src={safeValue ?? ''}
               alt=""
               className="size-full object-cover"
               onError={() => setFailedValue(value)}
             />
           ) : Icon ? (
             <Icon className="size-6" />
+          ) : initial ? (
+            <span className="text-lg font-semibold">{initial}</span>
           ) : (
             <UserRound className="size-6" />
           )}
@@ -543,7 +709,7 @@ function PersonaTagRow({
     setBusy(true)
     try {
       const encoded = await (encodeProp ?? defaultTagLogoEncode)(file)
-      if (!/^data:image\/(png|jpeg|webp);base64,/.test(encoded)) {
+      if (!isSafePersonaImageUrl(encoded)) {
         setLogoError(labels.errorLogoReadFailed)
         return
       }
@@ -618,12 +784,14 @@ function PersonaTagRow({
             </Button>
             {draft.imageUrl ? (
               <span className="inline-flex items-center gap-1">
-                <img
-                  src={draft.imageUrl}
-                  alt=""
-                  aria-hidden="true"
-                  className="size-6 rounded-[var(--as-radius-sm)] border border-[var(--as-border)] object-cover"
-                />
+                {safePersonaImageUrl(draft.imageUrl) ? (
+                  <img
+                    src={safePersonaImageUrl(draft.imageUrl)}
+                    alt=""
+                    aria-hidden="true"
+                    className="size-6 rounded-[var(--as-radius-sm)] border border-[var(--as-border)] object-cover"
+                  />
+                ) : null}
                 <Button
                   type="button"
                   size="sm"
@@ -812,3 +980,367 @@ export const PersonaTagEditor = React.forwardRef<HTMLDivElement, PersonaTagEdito
     )
   },
 )
+
+export interface PersonaAccentPickerLabels {
+  label: string
+  accents: Record<PersonaAccent, string>
+}
+
+const defaultAccentPickerLabels: PersonaAccentPickerLabels = {
+  label: 'Accent',
+  accents: {
+    primary: 'Primary',
+    ai: 'AI',
+    success: 'Success',
+    warning: 'Warning',
+    neutral: 'Neutral',
+  },
+}
+
+export interface PersonaAccentPickerProps
+  extends Omit<React.ComponentProps<'div'>, 'onChange' | 'children'> {
+  value: PersonaAccent
+  onChange: (accent: PersonaAccent) => void
+  labels?: Partial<PersonaAccentPickerLabels> & {
+    accents?: Partial<Record<PersonaAccent, string>>
+  }
+  disabled?: boolean
+}
+
+export const PersonaAccentPicker = React.forwardRef<
+  HTMLDivElement,
+  PersonaAccentPickerProps
+>(function PersonaAccentPicker(
+  { value, onChange, labels: labelsProp, disabled = false, className, ...props },
+  ref,
+) {
+  const labels = React.useMemo(
+    () => ({
+      ...defaultAccentPickerLabels,
+      ...labelsProp,
+      accents: {
+        ...defaultAccentPickerLabels.accents,
+        ...(labelsProp?.accents ?? {}),
+      },
+    }),
+    [labelsProp],
+  )
+  const uid = React.useId()
+  const labelId = `${uid}-label`
+  const optionRefs = React.useRef<Array<HTMLButtonElement | null>>([])
+  const selectedIndex = Math.max(0, PERSONA_ACCENTS.indexOf(value))
+
+  const move = (index: number) => {
+    if (disabled) return
+    const count = PERSONA_ACCENTS.length
+    const next = ((index % count) + count) % count
+    const accent = PERSONA_ACCENTS[next] ?? 'neutral'
+    onChange(accent)
+    optionRefs.current[next]?.focus()
+  }
+
+  return (
+    <div
+      ref={ref}
+      data-as="persona-accent-picker"
+      role="radiogroup"
+      aria-labelledby={labelId}
+      className={cn('flex flex-col gap-2', className)}
+      {...props}
+    >
+      <span id={labelId} className="text-sm font-medium text-[var(--as-fg)]">
+        {labels.label}
+      </span>
+      <div className="flex flex-wrap items-center gap-2">
+        {PERSONA_ACCENTS.map((accent, index) => {
+          const selected = accent === value
+          return (
+            <button
+              key={accent}
+              ref={(node) => {
+                optionRefs.current[index] = node
+              }}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              tabIndex={index === selectedIndex ? 0 : -1}
+              data-as="persona-accent-option"
+              data-accent={accent}
+              disabled={disabled}
+              onClick={() => onChange(accent)}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+                  event.preventDefault()
+                  move(selectedIndex + 1)
+                } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+                  event.preventDefault()
+                  move(selectedIndex - 1)
+                } else if (event.key === 'Home') {
+                  event.preventDefault()
+                  move(0)
+                } else if (event.key === 'End') {
+                  event.preventDefault()
+                  move(PERSONA_ACCENTS.length - 1)
+                } else if (event.key === ' ' || event.key === 'Enter') {
+                  event.preventDefault()
+                  onChange(accent)
+                }
+              }}
+              className={cn(
+                'inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-2 rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none',
+                selected
+                  ? 'border-[var(--as-primary)] bg-[color-mix(in_srgb,var(--as-primary)_12%,transparent)] text-[var(--as-fg)]'
+                  : 'border-[var(--as-border)] text-[var(--as-muted-fg)] hover:bg-[var(--as-secondary)]',
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className="size-4 shrink-0 rounded-full ring-1 ring-[var(--as-border)]"
+                style={accentStyles[accent]}
+              />
+              {labels.accents[accent]}
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+})
+
+export interface PersonaIconPickerOption {
+  key: string
+  icon: LucideIcon
+  label: string
+}
+
+export interface PersonaIconPickerLabels {
+  label: string
+  clear: string
+}
+
+const defaultIconPickerLabels: PersonaIconPickerLabels = {
+  label: 'Icon',
+  clear: 'Clear icon',
+}
+
+export interface PersonaIconPickerProps
+  extends Omit<React.ComponentProps<'div'>, 'onChange' | 'children'> {
+  options: PersonaIconPickerOption[]
+  value: string | null
+  onChange: (key: string | null) => void
+  labels?: Partial<PersonaIconPickerLabels>
+  disabled?: boolean
+  clearable?: boolean
+}
+
+export const PersonaIconPicker = React.forwardRef<
+  HTMLDivElement,
+  PersonaIconPickerProps
+>(function PersonaIconPicker(
+  {
+    options,
+    value,
+    onChange,
+    labels: labelsProp,
+    disabled = false,
+    clearable = true,
+    className,
+    ...props
+  },
+  ref,
+) {
+  const labels = React.useMemo(
+    () => ({ ...defaultIconPickerLabels, ...labelsProp }),
+    [labelsProp],
+  )
+  const uid = React.useId()
+  const labelId = `${uid}-label`
+  const optionRefs = React.useRef<Array<HTMLButtonElement | null>>([])
+  const selectedIndex = options.findIndex((option) => option.key === value)
+  const tabStopIndex = selectedIndex >= 0 ? selectedIndex : 0
+
+  const move = (from: number, delta: number) => {
+    if (disabled || options.length === 0) return
+    const count = options.length
+    const start = from >= 0 ? from : 0
+    const next = ((start + delta) % count + count) % count
+    const option = options[next]
+    if (!option) return
+    onChange(option.key)
+    optionRefs.current[next]?.focus()
+  }
+
+  return (
+    <div
+      ref={ref}
+      data-as="persona-icon-picker"
+      role="radiogroup"
+      aria-labelledby={labelId}
+      className={cn('flex flex-col gap-2', className)}
+      {...props}
+    >
+      <span id={labelId} className="text-sm font-medium text-[var(--as-fg)]">
+        {labels.label}
+      </span>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {options.map((option, index) => {
+          const Icon = option.icon
+          const selected = option.key === value
+          return (
+            <button
+              key={option.key}
+              ref={(node) => {
+                optionRefs.current[index] = node
+              }}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              aria-label={option.label}
+              title={option.label}
+              data-as="persona-icon-option"
+              data-icon-key={option.key}
+              tabIndex={index === tabStopIndex ? 0 : -1}
+              disabled={disabled}
+              onClick={() => onChange(option.key)}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+                  event.preventDefault()
+                  move(selectedIndex, 1)
+                } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+                  event.preventDefault()
+                  move(selectedIndex, -1)
+                } else if (event.key === 'Home') {
+                  event.preventDefault()
+                  const first = options[0]
+                  if (first) {
+                    onChange(first.key)
+                    optionRefs.current[0]?.focus()
+                  }
+                } else if (event.key === 'End') {
+                  event.preventDefault()
+                  const last = options[options.length - 1]
+                  if (last) {
+                    onChange(last.key)
+                    optionRefs.current[options.length - 1]?.focus()
+                  }
+                } else if (event.key === ' ' || event.key === 'Enter') {
+                  event.preventDefault()
+                  onChange(option.key)
+                }
+              }}
+              className={cn(
+                'inline-flex size-11 cursor-pointer items-center justify-center rounded-[var(--as-radius)] border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)] disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none',
+                selected
+                  ? 'border-[var(--as-primary)] bg-[color-mix(in_srgb,var(--as-primary)_12%,transparent)] text-[var(--as-primary)]'
+                  : 'border-[var(--as-border)] text-[var(--as-fg)] hover:bg-[var(--as-secondary)]',
+              )}
+            >
+              <Icon aria-hidden="true" className="size-4" />
+            </button>
+          )
+        })}
+        {clearable && value !== null ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            disabled={disabled}
+            onClick={() => onChange(null)}
+          >
+            <X aria-hidden="true" />
+            {labels.clear}
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  )
+})
+
+export interface PersonaResponseLanguageFieldLabels {
+  label: string
+  autoLabel: string
+  placeholder: string
+  searchLabel: string
+  searchPlaceholder: string
+  clearLabel: string
+  emptyLabel: string
+}
+
+const defaultResponseLanguageFieldLabels: PersonaResponseLanguageFieldLabels = {
+  label: 'Reply language',
+  autoLabel: 'Auto',
+  placeholder: 'Select a language…',
+  searchLabel: 'Search languages',
+  searchPlaceholder: 'Search languages…',
+  clearLabel: 'Clear',
+  emptyLabel: 'No languages match',
+}
+
+export interface PersonaResponseLanguageFieldProps
+  extends Omit<React.ComponentProps<'div'>, 'onChange' | 'children'> {
+  value?: string | null
+  onChange: (value: string) => void
+  label?: string
+  hideLabel?: boolean
+  disabled?: boolean
+  clearable?: boolean
+  codes?: string[]
+  labels?: Partial<PersonaResponseLanguageFieldLabels>
+  id?: string
+}
+
+export const PersonaResponseLanguageField = React.forwardRef<
+  HTMLDivElement,
+  PersonaResponseLanguageFieldProps
+>(function PersonaResponseLanguageField(
+  {
+    value,
+    onChange,
+    label,
+    hideLabel = false,
+    disabled = false,
+    clearable = true,
+    codes,
+    labels: labelsProp,
+    id,
+    className,
+    ...props
+  },
+  ref,
+) {
+  const labels = React.useMemo(
+    () => ({ ...defaultResponseLanguageFieldLabels, ...labelsProp }),
+    [labelsProp],
+  )
+  const options = React.useMemo<ComboboxOption[]>(
+    () => [
+      { value: 'auto', label: labels.autoLabel },
+      ...localeOptions(codes),
+    ],
+    [codes, labels.autoLabel],
+  )
+  const supported = Boolean(
+    value && value !== 'auto' && findLocaleOption(value),
+  )
+  const selectedValue = supported ? value ?? 'auto' : 'auto'
+
+  return (
+    <div ref={ref} className={cn('w-full', className)} {...props}>
+      <Combobox
+        id={id}
+        options={options}
+        value={selectedValue}
+        onChange={(next) => onChange(next === '' ? 'auto' : next)}
+        label={label ?? labels.label}
+        hideLabel={hideLabel}
+        placeholder={labels.placeholder}
+        searchLabel={labels.searchLabel}
+        searchPlaceholder={labels.searchPlaceholder}
+        clearLabel={labels.clearLabel}
+        emptyLabel={labels.emptyLabel}
+        clearable={clearable && selectedValue !== 'auto'}
+        disabled={disabled}
+      />
+    </div>
+  )
+})

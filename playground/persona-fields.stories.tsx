@@ -1,8 +1,13 @@
 import { useState } from 'react'
+import { Sparkles, Star, UserRound } from 'lucide-react'
 import {
+  PersonaAccentPicker,
   PersonaAvatarPicker,
+  PersonaIconPicker,
+  PersonaResponseLanguageField,
   PersonaTagChip,
   PersonaTagEditor,
+  type PersonaAccent,
   type PersonaTag,
 } from '../src/components/persona-fields'
 
@@ -89,6 +94,51 @@ export const Dark = () => {
     <div className="dark" style={{ display: 'grid', gap: 24, maxWidth: 560, padding: 24 }}>
       <PersonaAvatarPicker value={avatar} accent="ai" onChange={setAvatar} />
       <PersonaTagEditor tags={tags} onChange={setTags} />
+    </div>
+  )
+}
+
+export const AccentAndIconPickers = () => {
+  const [accent, setAccent] = useState<PersonaAccent>('ai')
+  const [icon, setIcon] = useState<string | null>('star')
+  return (
+    <div style={{ display: 'grid', gap: 20, maxWidth: 560, padding: 24 }}>
+      <PersonaAccentPicker value={accent} onChange={setAccent} />
+      <PersonaIconPicker
+        value={icon}
+        onChange={setIcon}
+        options={[
+          { key: 'user', icon: UserRound, label: 'Person' },
+          { key: 'star', icon: Star, label: 'Star' },
+          { key: 'ai', icon: Sparkles, label: 'AI' },
+        ]}
+      />
+    </div>
+  )
+}
+
+export const ResponseLanguage = () => {
+  const [language, setLanguage] = useState('el')
+  return (
+    <div style={{ maxWidth: 420, padding: 24 }}>
+      <PersonaResponseLanguageField value={language} onChange={setLanguage} />
+    </div>
+  )
+}
+
+export const AvatarNameFallback = () => (
+  <div style={{ maxWidth: 420, padding: 24 }}>
+    <PersonaAvatarPicker value={null} name="Ada Lovelace" onChange={() => {}} />
+  </div>
+)
+
+export const DarkAdditions = () => {
+  const [accent, setAccent] = useState<PersonaAccent>('warning')
+  const [language, setLanguage] = useState('el')
+  return (
+    <div className="dark" style={{ display: 'grid', gap: 20, maxWidth: 560, padding: 24 }}>
+      <PersonaAccentPicker value={accent} onChange={setAccent} />
+      <PersonaResponseLanguageField value={language} onChange={setLanguage} />
     </div>
   )
 }

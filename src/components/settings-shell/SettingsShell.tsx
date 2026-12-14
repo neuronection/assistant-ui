@@ -1,5 +1,5 @@
 import * as React from 'react'
-import type { LucideIcon } from 'lucide-react'
+import { ArrowLeft, type LucideIcon } from 'lucide-react'
 import { cn } from '../../lib/utils'
 
 export interface SettingsNavItem {
@@ -15,11 +15,18 @@ export interface SettingsNavItem {
   section?: string
 }
 
+export interface SettingsShellBack {
+  label: string
+  onBack: () => void
+  icon?: LucideIcon
+}
+
 export interface SettingsShellProps {
   nav: SettingsNavItem[]
   active: string
   onNavigate: (id: string) => void
   header?: { icon?: LucideIcon; title: string }
+  back?: SettingsShellBack
   children: React.ReactNode
   className?: string
   navClassName?: string
@@ -47,6 +54,7 @@ export const SettingsShell = React.forwardRef<HTMLDivElement, SettingsShellProps
       active,
       onNavigate,
       header,
+      back,
       children,
       className,
       navClassName,
@@ -56,6 +64,7 @@ export const SettingsShell = React.forwardRef<HTMLDivElement, SettingsShellProps
     ref,
   ) {
     const HeaderIcon = header?.icon
+    const BackIcon = back?.icon ?? ArrowLeft
     return (
       <div
         ref={ref}
@@ -72,6 +81,21 @@ export const SettingsShell = React.forwardRef<HTMLDivElement, SettingsShellProps
               data-as="settings-shell-navbox"
               className={cn('lg:sticky lg:top-24', navClassName)}
             >
+              {back ? (
+                <button
+                  type="button"
+                  data-as="settings-shell-back"
+                  onClick={back.onBack}
+                  className="mb-2 inline-flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-[var(--as-radius)] px-3 py-2 text-start text-sm font-medium text-[var(--as-fg)] transition-colors hover:bg-[var(--as-secondary)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--as-focus-ring)] max-sm:min-h-11 motion-reduce:transition-none"
+                >
+                  <BackIcon
+                    data-as="settings-shell-backicon"
+                    className="size-4 shrink-0"
+                    aria-hidden
+                  />
+                  <span className="min-w-0 truncate">{back.label}</span>
+                </button>
+              ) : null}
               {header ? (
                 <div data-as="settings-shell-navheader">
                   {HeaderIcon ? (

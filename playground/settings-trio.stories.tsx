@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Cpu, KeyRound, ListChecks, Server } from 'lucide-react'
+import { ArrowLeft, Cpu, KeyRound, ListChecks, Server } from 'lucide-react'
 import {
   SettingsShell,
   type SettingsNavItem,
@@ -81,6 +81,56 @@ export const SettingsShellGroupedNarrowStory = () => {
         active={active}
         onNavigate={setActive}
         header={{ icon: KeyRound, title: 'Settings' }}
+      >
+        <p style={{ fontSize: 14 }}>Section: {active}</p>
+      </SettingsShell>
+    </div>
+  )
+}
+
+export const SettingsShellBackStory = () => {
+  const [active, setActive] = useState('providers')
+  return (
+    <SettingsShell
+      nav={groupedNav}
+      active={active}
+      onNavigate={setActive}
+      header={{ icon: KeyRound, title: 'Settings' }}
+      back={{ label: 'Back to app', onBack: () => {}, icon: ArrowLeft }}
+    >
+      <p style={{ fontSize: 14 }}>Section: {active}</p>
+    </SettingsShell>
+  )
+}
+
+export const SettingsShellBackNarrowStory = () => {
+  const [active, setActive] = useState('providers')
+  return (
+    <div style={{ width: 420 }}>
+      <SettingsShell
+        nav={groupedNav}
+        active={active}
+        onNavigate={setActive}
+        header={{ icon: KeyRound, title: 'Settings' }}
+        back={{ label: 'Back to app', onBack: () => {} }}
+      >
+        <p style={{ fontSize: 14 }}>Section: {active}</p>
+      </SettingsShell>
+    </div>
+  )
+}
+
+export const SettingsShellBackDarkRtlStory = () => {
+  const [active, setActive] = useState('account')
+  return (
+    <div dir="rtl" className="dark">
+      <SettingsShell
+        nav={groupedNav}
+        active={active}
+        onNavigate={setActive}
+        header={{ icon: KeyRound, title: 'الإعدادات' }}
+        back={{ label: 'العودة إلى التطبيق', onBack: () => {} }}
+        navAriaLabel="أقسام الإدارة"
       >
         <p style={{ fontSize: 14 }}>Section: {active}</p>
       </SettingsShell>

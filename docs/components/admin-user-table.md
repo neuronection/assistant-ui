@@ -8,8 +8,7 @@ gate) and force logout. Guard-rail 403 rejections (self-demotion,
 last-admin) surface as friendly, label-driven messages. Presentational +
 controlled: the app fetches the list, persists the actions and
 re-supplies `users`; nothing here talks to a network, store or router.
-Study is the first consumer (just-in-time exception, plan §5.10); career
-adopts in Phase 3.
+Study is the first consumer; career adopts it in its admin settings.
 
 ## import
 

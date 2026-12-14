@@ -201,6 +201,41 @@ describe('SettingsShell', () => {
     )
     expect(await axe(container)).toHaveNoViolations()
   })
+
+  it('renders an optional controlled back control in the rail/header and wires keyboard activation', async () => {
+    const user = userEvent.setup()
+    const onBack = vi.fn()
+    const { container, rerender } = render(
+      <SettingsShell
+        nav={nav}
+        active="providers"
+        onNavigate={vi.fn()}
+        back={{ label: 'Back to app', onBack }}
+      >
+        <p>x</p>
+      </SettingsShell>,
+    )
+    const back = screen.getByRole('button', { name: 'Back to app' })
+    expect(back).toHaveAttribute('data-as', 'settings-shell-back')
+    expect(back.className).toContain('max-sm:min-h-11')
+    const navElement = screen.getByRole('navigation', { name: 'Settings sections' })
+    expect(navElement.contains(back)).toBe(true)
+    back.focus()
+    await user.keyboard('{Enter}')
+    expect(onBack).toHaveBeenCalledTimes(1)
+    await user.click(back)
+    expect(onBack).toHaveBeenCalledTimes(2)
+    expect(await axe(container)).toHaveNoViolations()
+
+    rerender(
+      <SettingsShell nav={nav} active="providers" onNavigate={vi.fn()}>
+        <p>x</p>
+      </SettingsShell>,
+    )
+    expect(
+      screen.queryByRole('button', { name: 'Back to app' }),
+    ).not.toBeInTheDocument()
+  })
 })
 
 describe('ProviderForm', () => {

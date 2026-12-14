@@ -1,11 +1,14 @@
 # PersonaList
 
-Controlled settings card grid for personas, shared by the four product
-settings pages. Cards show persona identity (avatar image or icon/letter
-fallback, name, description, tags), scope/status/default/imported/unavailable
-badges, optional reply-language and app-formatted meta lines, and per-card
-actions. Presentational and controlled — the app owns personas, defaults,
-persistence, routing and i18n; the grid never fetches or mutates data.
+Controlled settings card grid for personas, shared by the product settings
+pages. Cards show persona identity (avatar image or icon/letter fallback,
+name, description, tags), primary badges (scope + one state), compact
+secondary markers, optional reply-language/unavailable-reason/meta lines,
+and per-card actions. Supports deep-link cards (`hrefFor`), read-only/view
+cards, lifecycle actions, per-action busy state, optional search/tag filters
+and toolbar/footer slots. Presentational and controlled — the app owns
+personas, defaults, persistence, routing and i18n; the grid never fetches or
+mutates data.
 
 ## import
 
@@ -13,12 +16,17 @@ persistence, routing and i18n; the grid never fetches or mutates data.
 import {
   PersonaCardGrid,
   PersonaCard,
+  personaActionRules,
+  isSafePersonaHref,
+  isSafePersonaImageUrl,
   type PersonaCardItem,
   type PersonaCardGridIcons,
   type PersonaCardGridLabels,
   type PersonaCardGridProps,
   type PersonaCardProps,
+  type PersonaCardActionId,
   type PersonaCardStatusTone,
+  type PersonaActionRules,
 } from '@neuronection/assistant-ui/persona-list'
 ```
 
@@ -29,23 +37,43 @@ import {
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `personas` | `PersonaCardItem[]` | — | Cards rendered in a responsive grid. |
-| `onOpen` | `(persona: PersonaCardItem) => void` | — | Card body button activation (open/edit). |
+| `onOpen` | `(persona: PersonaCardItem) => void` | — | Card body activation (open/edit/view). Remains available on read-only cards. |
+| `hrefFor` | `(persona: PersonaCardItem) => string \| undefined` | — | When it returns a safe relative or same-origin link, the card body renders an `<a href>`; unsafe schemes fall back to a `<button>`. |
 | `onCreate` | `() => void` | — | Shows the Create action in the empty state. |
 | `onRetry` | `() => void` | — | Shows Retry in the error banner. |
-| `onDuplicate` | `(persona: PersonaCardItem) => void` | — | Enables Duplicate per card when allowed (not `copyable === false`, and not `rowLocked` unless `copyable === true`). |
-| `onSetDefault` | `(persona: PersonaCardItem) => void` | — | Enables Make default when not `isDefault` and not `defaultLocked`. |
-| `onDelete` | `(persona: PersonaCardItem) => void` | — | Enables Delete when not `rowLocked`. |
-| `loading` | `boolean` | `false` | Six skeleton cards with `aria-busy` on the grid. |
+| `onDuplicate` | `(persona: PersonaCardItem) => void` | — | Enables Duplicate per the shared action rules. |
+| `onSetDefault` | `(persona: PersonaCardItem) => void` | — | Enables Make default per the shared action rules. |
+| `onDelete` | `(persona: PersonaCardItem) => void` | — | Enables Delete with danger tint per the shared action rules. |
+| `onArchive` | `(persona: PersonaCardItem) => void` | — | Enables Archive per the shared action rules. |
+| `onPublish` | `(persona: PersonaCardItem) => void` | — | Enables Publish per the shared action rules. |
+| `onLock` / `onUnlock` | `(persona: PersonaCardItem) => void` | — | Enables Lock when `locked` is not true, or Unlock when `locked` is true. |
+| `onVersionHistory` | `(persona: PersonaCardItem) => void` | — | Adds the Version history affordance (available on read-only rows too). |
+| `renderActions` | `(persona: PersonaCardItem) => ReactNode` | — | Extra actions slot rendered inside each card's labelled action group. |
+| `busyAction` | `PersonaCardActionId \| string \| null \| ((persona) => string \| null)` | — | Per-card or global busy action id; only that action is busy/disabled, leaving other actions and open enabled. `persona.busyAction` is a per-card fallback. |
+| `loading` | `boolean` | `false` | Six skeleton cards with `aria-busy` on the grid. Error takes precedence over loading (banner only, no skeletons). |
 | `error` | `string \| null` | `null` | Inline `role="alert"` banner above the grid; Retry when `onRetry` is given. |
 | `emptyLabel` | `string` | — | Empty-state title override (defaults to `labels.empty`). |
+| `noResultsLabel` | `string` | — | No-results title override (defaults to `labels.noResults`). |
+| `noResultsDescription` | `string` | — | No-results description override. |
+| `toolbar` / `footer` | `ReactNode` | — | Host slots above/below the grid (filters, row count, pagination). |
+| `searchable` | `boolean` | `false` | Shows the built-in search field (filters name, description, scope label, status, tags, reason and meta). |
+| `searchValue` / `defaultSearchValue` / `onSearchChange` | `string` / `string` / `(value) => void` | — | Controlled (with `searchValue`) or uncontrolled search state. |
+| `enableTagFilter` | `boolean` | `false` | Shows the built-in tag filter bar when personas have tags. |
+| `selectedTags` / `onSelectedTagsChange` | `string[]` / `(labels) => void` | — | Controlled or internal tag-filter selection. |
+| `tagFilterMode` | `'any' \| 'all'` | `'any'` | Tag matching mode. |
 | `labels` | `Partial<PersonaCardGridLabels>` | English defaults | All visible strings, action labels and per-card accessible names. |
-| `icons` | `PersonaCardGridIcons` | lucide defaults | Optional `empty`, `create`, `duplicate`, `setDefault`, `delete` icons. |
-| `className` | `string` | — | Merged onto the grid root (`data-as="persona-card-grid"`). |
+| `icons` | `PersonaCardGridIcons` | lucide defaults | Optional `empty`, `create`, `duplicate`, `setDefault`, `delete`, `archive`, `publish`, `lock`, `unlock`, `history` icons. |
+| `className` / `style` | `string` / `CSSProperties` | — | Merged onto the grid root; `style` merges with `--as-persona-card-min: 240px`. |
 
 `PersonaCardGrid` forwards its ref to the root grid element and spreads native
-div props. The grid uses CSS grid
-`grid-template-columns: repeat(auto-fill, minmax(240px, 1fr))`, has `min-w-0`
-and wraps at narrow widths without horizontal scrolling.
+div props. The grid template is component CSS:
+`repeat(auto-fill, minmax(min(100%, var(--as-persona-card-min, 240px)), 1fr))`,
+so narrow widths never overflow horizontally. Search and tag filter states
+preserve distinct empty (no personas) and no-results (filters match nothing,
+with a clear-filters action) states; selected counts and a clear button are
+always available while filters are active. `toolbar` and `footer` are
+`col-span-full` slots so products can compose their own pagination without
+forking the grid.
 
 ### `PersonaCardItem`
 
@@ -59,56 +87,87 @@ Extends `PersonaItem` from [`persona-switcher`](./persona-switcher.md):
 | `scope` | `'user' \| 'organization' \| 'system' \| 'builtin'` | Scope badge via `labels.scopeLabel`. |
 | `icon` | `LucideIcon` | Decorative avatar fallback glyph. |
 | `accent` | `'primary' \| 'ai' \| 'success' \| 'warning' \| 'neutral'` | Avatar token accent. |
-| `avatarUrl` | `string` | Optional avatar data URL; falls back to `icon`/letter on error. |
+| `avatarUrl` | `string` | Optional avatar data URL; only validated `data:image/(png\|jpeg\|webp);base64,…` URLs render (no remote URLs), falling back to `icon`/letter. |
 | `tags` | `PersonaTag[]` | Rendered as `PersonaTagChip` rows (wrapping, no nested controls). |
-| `isDefault` | `boolean` | Default badge; hides Make default. |
-| `defaultLocked` | `boolean` | Hides Make default; with `isDefault` shows the managed-by-org badge. |
-| `rowLocked` | `boolean` | Hides Delete; hides Duplicate unless `copyable === true`. |
-| `copyable` | `boolean` | `false` hides Duplicate. |
-| `archived` | `boolean` | Archived badge. |
-| `unavailable` | `boolean` | Not-available badge. |
+| `isDefault` | `boolean` | Default marker. |
+| `defaultLocked` | `boolean` | Locks default/delete/archive; with `isDefault` shows the managed-by-org marker. |
+| `rowLocked` | `boolean` | Read-only row: hides Delete/Archive/Publish/Lock; Duplicate requires explicit `copyable: true`. |
+| `copyable` | `boolean` | `false` hides Duplicate; `true` allows Duplicate on a locked row. |
+| `locked` | `boolean` | With `locked: true`, the Lock action becomes Unlock. |
+| `archived` | `boolean` | Archived marker; hides default/archive/publish. |
+| `unavailable` | `boolean` | Not-available marker (warning/outline tone); not selectable or actionable. |
+| `unavailableReason` | `string` | Authored reason shown in the meta line and state description. |
 | `replyLanguage` | `string` | Endonym shown in the meta line. |
 | `toolsSummary` | `string` | Carried from `PersonaItem`; not rendered on cards. |
-| `imported` | `boolean` | Imported badge. |
-| `statusLabel` | `string` | Optional status badge text. |
+| `imported` | `boolean` | Imported marker. |
+| `statusLabel` | `string` | Optional primary status badge text. |
 | `statusTone` | `'neutral' \| 'success' \| 'warning'` | Status badge tone (default `neutral`). |
 | `meta` | `string` | Optional app-formatted meta line (for example an updated date). |
-| `actionsDisabled` | `boolean` | Disables the card body and every card action button. |
+| `actionsDisabled` | `boolean` | Disables the card action buttons only; the open/view body stays available. |
+| `busyAction` | `PersonaCardActionId \| string \| null` | Per-card busy action id. |
 
 ### `PersonaCard`
 
 The single-card subcomponent is exported for custom layouts (forwardRef to the
-`<article>` root). Props: `persona`, `onOpen`, optional `onDuplicate`,
-`onSetDefault`, `onDelete`, `labels`, `icons`, `className` and native article
-props. The card body is one `<button>` named by `labels.editNamed(name)`;
-action buttons live in a sibling `role="group"` named by
-`labels.actionsNamed(name)`, so there are no nested interactive elements.
+`<article>` root). Props: `persona`, `onOpen`, optional `hrefFor`,
+`busyAction`, lifecycle handlers (`onDuplicate`, `onSetDefault`, `onDelete`,
+`onArchive`, `onPublish`, `onLock`, `onUnlock`, `onVersionHistory`),
+`renderActions`, `labels`, `icons`, `className` and native article props.
+The card body is one button or anchor named by `openNamed` / `viewNamed` /
+`editNamed` (precedence: `openNamed` → `viewNamed` → `editNamed`); action
+buttons live in a sibling `role="group"` named by `labels.actionsNamed(name)`,
+so there are no nested interactive elements.
+
+## shared action rules
+
+`personaActionRules` is exported and shared with
+[`persona-switcher`](./persona-switcher.md) so both surfaces agree on one
+truth table:
+
+- `setDefault`: handler present, not default, not `defaultLocked`, not
+  archived, not unavailable.
+- `duplicate`: handler present, not unavailable, and `copyable === true` or
+  (`rowLocked !== true` and `copyable !== false`).
+- `delete`: handler present, not `rowLocked`, not `defaultLocked`.
+- `archive`: handler present, not locked, not archived, not `defaultLocked`,
+  not unavailable.
+- `publish`: handler present, not locked, not archived, not unavailable.
+- `lock`: handler present, not locked, `locked !== true`, not unavailable.
+- `unlock`: handler present, not locked, `locked === true`.
+- `history`: handler present (still available on read-only rows).
 
 ## controlled contract
 
-The component has no internal state. Personas, loading/error states and every
-mutation are owned by the app: handlers receive the `PersonaCardItem` and the
-app re-renders with fresh `personas` (or clears `loading`). Actions render
-only when their handler is supplied and the per-card rules allow them:
-Delete requires `onDelete` and not `rowLocked`; Duplicate requires
-`onDuplicate`, not `copyable === false`, and an explicit `copyable ? true :
-!rowLocked`; Make default requires `onSetDefault`, not `isDefault` and not
-`defaultLocked`. `persona.actionsDisabled` disables every control on that card.
-When `loading` is true skeleton cards render with `aria-busy`; when `error` is
-set the `role="alert"` banner renders (Retry only with `onRetry`) and an empty
-list shows the error instead of the empty state; otherwise an empty list shows
-the empty state with the optional Create action.
+The component has no network or persistence state. Personas, loading/error
+states and every mutation are owned by the app: handlers receive the
+`PersonaCardItem` and the app re-renders with fresh `personas`. Built-in
+search/tag state is uncontrolled unless the matching controlled props are
+passed; the host can always supply its own toolbar/footer and filtering.
+When `loading` and `error` are both set, the error banner wins and skeletons
+are not rendered.
+
+Badge hierarchy is capped: primary badges show the scope plus at most one
+primary state (`statusLabel`, otherwise Default); secondary markers
+(`imported`, `archived`, `unavailable`, managed-by-org, and Default when
+status takes the primary slot) render compactly with at most two visible
+badges and a `+N` overflow badge whose title lists the remaining markers.
+Every marker is still part of the hidden state description.
 
 ## label / i18n contract
 
 All copy comes from `labels` (partial merge over English defaults):
-`gridLabel`, `loading`, `empty`, `emptyDescription`, `create`, `retry`,
-`actionsNamed(name)`, `editNamed(name)`, `duplicateNamed(name)`,
-`defaultNamed(name)`, `deleteNamed(name)`, `scopeLabel(scope)`,
+`gridLabel`, `loading`, `empty`, `emptyDescription`, `noResults`,
+`noResultsDescription`, `create`, `retry`, `clearFilters`, `clearSearch`,
+`searchLabel`, `searchPlaceholder`, `filterByTags`, `tagsCount(n)`,
+`tagChipLabel(tag)`, `showAllTags(n)`, `showFewerTags`, `actionsNamed(name)`,
+`editNamed(name)`, `openNamed(name)`, `viewNamed(name)`,
+`duplicateNamed(name)`, `defaultNamed(name)`, `deleteNamed(name)`,
+`archiveNamed(name)`, `publishNamed(name)`, `lockNamed(name)`,
+`unlockNamed(name)`, `historyNamed(name)`, `scopeLabel(scope)`,
 `defaultBadge`, `importedBadge`, `archivedBadge`, `unavailableBadge`,
-`managedByOrg`, `replyLanguage(language)`. Persona names, descriptions, tag
-labels, status labels and `meta` are authored data and are never translated
-by the library. The `emptyLabel` prop overrides only the empty-state title.
+`managedByOrg`, `replyLanguage(language)`, `secondaryOverflow(count)`.
+Persona names, descriptions, tag labels, status labels, reasons and `meta`
+are authored data and are never translated by the library.
 
 ## examples
 
@@ -123,31 +182,33 @@ minimal:
 />
 ```
 
-realistic (translating labels, duplicate + create + retry):
+realistic (deep links, lifecycle, busy action, filters and pagination):
 
 ```tsx
 <PersonaCardGrid
-  personas={personas.map((persona) => ({
-    ...persona,
-    meta: t('personas.updated', { date: formatDate(persona.updatedAt) }),
-  }))}
+  personas={personas}
+  hrefFor={(persona) => `/settings/personas/${persona.id}`}
   onOpen={(persona) => navigate(`/settings/personas/${persona.id}`)}
   onCreate={() => navigate('/settings/personas/new')}
   onDuplicate={(persona) => duplicatePersona(persona.id)}
   onSetDefault={(persona) => setDefaultPersona(persona.id)}
   onDelete={(persona) => deletePersona(persona.id)}
+  onArchive={(persona) => archivePersona(persona.id)}
+  onPublish={(persona) => publishPersona(persona.id)}
+  onVersionHistory={(persona) => navigate(`/settings/personas/${persona.id}/history`)}
+  busyAction={(persona) => (busyId === persona.id ? busyActionId : null)}
+  searchable
+  enableTagFilter
   loading={isLoading}
   error={errorMessage}
   onRetry={refetch}
+  footer={<Pagination page={page} pageCount={pageCount} onPageChange={setPage} />}
   labels={{
     gridLabel: t('personas.list'),
-    loading: t('personas.loading'),
     empty: t('personas.empty'),
-    editNamed: (name) => t('personas.editNamed', { name }),
-    duplicateNamed: (name) => t('personas.duplicateNamed', { name }),
-    defaultNamed: (name) => t('personas.defaultNamed', { name }),
-    deleteNamed: (name) => t('personas.deleteNamed', { name }),
-    scopeLabel: (scope) => t(`personas.scope.${scope}`),
+    noResults: t('personas.noResults'),
+    clearFilters: t('personas.clearFilters'),
+    viewNamed: (name) => t('personas.viewNamed', { name }),
   }}
 />
 ```
@@ -156,19 +217,22 @@ realistic (translating labels, duplicate + create + retry):
 
 The grid is a labelled `role="group"` (`labels.gridLabel`); loading sets
 `aria-busy` with visually hidden loading text and `aria-hidden` skeletons.
-Each card is an `<article>` whose body is a native button named
-`labels.editNamed(name)` containing only non-interactive avatar, text, badges
-and tag chips; the action buttons are siblings in a `role="group"` named
-`labels.actionsNamed(name)`, so there are no nested interactive elements.
-The card body is named from `editNamed` and action buttons are native buttons
-named from `duplicateNamed`/`defaultNamed`/`deleteNamed` with matching `title`,
-reachable by Tab in DOM order (card body, then its actions, then the next
-card). Errors use
-`role="alert"` and the empty state's Create action is a native button. See
-[accessibility.md](../accessibility.md#composite-widgets).
+Each card is an `<article>` whose body is a native button or anchor named
+`openNamed`/`viewNamed`/`editNamed` and described by a hidden state
+description covering description, status/default/imported/archived/unavailable
+reason/managed/read-only, tags and reply language. Action buttons are siblings
+in a labelled `role="group"` with matching `title`/`aria-label`, and the Delete
+action uses danger tint. `busyAction` marks only the affected action busy
+(`aria-busy` + disabled). Unavailable markers use warning/outline tone.
+Icon-only actions and filter chips carry `max-sm` 44 px minimum targets; card
+and filter transitions respect reduced motion; focus rings are offset inside
+the clipped card. Errors use `role="alert"`, no-results uses `role="status"`.
+See [accessibility.md](../accessibility.md#composite-widgets).
 
 ## related
 
 [`persona-switcher`](./persona-switcher.md), [`persona-fields`](./persona-fields.md),
+[`persona-locales`](./persona-locales.md),
+[`persona-version-history`](./persona-version-history.md),
 [`card`](./card.md), [`badge`](./badge.md), [`empty-state`](./empty-state.md),
 [`error-banner`](./error-banner.md), [`skeleton`](./skeleton.md).

@@ -30,6 +30,7 @@ const personas: PersonaItem[] = [
     isDefault: true,
     defaultLocked: true,
     rowLocked: true,
+    copyable: true,
   },
   {
     id: 'mine',
@@ -49,6 +50,7 @@ const personas: PersonaItem[] = [
     name: 'External researcher',
     scope: 'system',
     unavailable: true,
+    unavailableReason: 'Provider is offline',
   },
 ]
 
@@ -122,21 +124,26 @@ describe('PersonaSwitcher', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('shows the pending persona identity in the trigger with the pending badge and note', () => {
+  it('shows the pending persona identity with a non-duplicating accessible name and pending note', () => {
     renderSwitcher({ pendingId: 'mine' })
     const trigger = screen.getByRole('button', {
-      name: /Persona: Interview coach\. Change persona/,
+      name: 'Persona: Interview coach. Change persona — Pending, applies from your next message',
     })
     expect(trigger).toHaveTextContent('Interview coach')
     expect(trigger).not.toHaveTextContent('General assistant')
     expect(trigger).toHaveTextContent('Pending')
-    expect(trigger.getAttribute('aria-label')).toContain(
-      'Pending: Interview coach — applies from your next message',
+    expect(trigger).toHaveAttribute(
+      'aria-label',
+      'Persona: Interview coach. Change persona — Pending, applies from your next message',
     )
+    expect(trigger.getAttribute('aria-label')).not.toContain('Pending:')
     expect(trigger).toHaveAttribute(
       'title',
       expect.stringContaining('Pending: Interview coach'),
     )
+    expect(
+      within(trigger).getByText('Pending').getAttribute('title'),
+    ).toContain('Pending: Interview coach — applies from your next message')
   })
 
   it('groups rows, marks current/default and shows scope, description and language', async () => {
@@ -158,6 +165,12 @@ describe('PersonaSwitcher', () => {
     expect(current).toHaveAttribute('aria-current', 'true')
     expect(current).toHaveTextContent('Current')
     expect(current).toHaveTextContent('3 tools')
+    const currentDescription = current
+      .getAttribute('aria-describedby')!
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent ?? '')
+      .join(' ')
+    expect(currentDescription).toContain('Current')
 
     const organization = within(dialog).getByRole('button', {
       name: 'Ward handoff — Organization',
@@ -167,6 +180,29 @@ describe('PersonaSwitcher', () => {
     expect(organization).toHaveTextContent('Read-only')
     expect(organization).toHaveTextContent('Replies in Ελληνικά')
     expect(organization.getAttribute('aria-describedby')).toBeTruthy()
+    const described = organization
+      .getAttribute('aria-describedby')!
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent ?? '')
+      .join(' ')
+    expect(described).toContain('Default')
+    expect(described).toContain('Managed by your organization')
+    expect(described).toContain('Read-only')
+
+    const unavailableRow = within(dialog).getByRole('button', {
+      name: 'External researcher — System',
+    })
+    expect(unavailableRow).toBeDisabled()
+    const unavailableBadge = within(unavailableRow).getByText('Not available')
+    expect(unavailableBadge.className).toContain('bg-[var(--as-warning)]')
+    expect(unavailableBadge.className).not.toContain('danger')
+    const unavailableDescription = unavailableRow
+      .getAttribute('aria-describedby')!
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent ?? '')
+      .join(' ')
+    expect(unavailableDescription).toContain('Not available')
+    expect(unavailableDescription).toContain('Provider is offline')
   })
 
   it('selects a persona and closes the dialog', async () => {
@@ -765,5 +801,124 @@ describe('PersonaSwitcher', () => {
         rules: { region: { enabled: false } },
       }),
     ).toHaveNoViolations()
+  })
+
+  it('renders a modal dialog with aria-modal, hides the background and rotates the chevron', async () => {
+    const user = userEvent.setup()
+    const { container } = renderSwitcher()
+    const trigger = screen.getByRole('button', {
+      name: /Persona: General assistant/,
+    })
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+    expect(trigger).not.toHaveAttribute('data-expanded')
+    expect(trigger.querySelector('svg')?.getAttribute('class')).not.toContain(
+      'rotate-180',
+    )
+    await user.click(trigger)
+    const dialog = screen.getByRole('dialog', { name: 'Choose a persona' })
+    expect(dialog).toHaveAttribute('aria-modal', 'true')
+    expect(container).toHaveAttribute('aria-hidden', 'true')
+    expect(trigger).toHaveAttribute('aria-expanded', 'true')
+    expect(trigger).toHaveAttribute('data-expanded', 'true')
+    expect(trigger.querySelector('svg')?.getAttribute('class')).toContain(
+      'rotate-180',
+    )
+    expect(trigger.className).toContain('motion-reduce:transition-none')
+  })
+
+  it('exposes pending and archived states in row descriptions', async () => {
+    const user = userEvent.setup()
+    renderSwitcher({ pendingId: 'mine' })
+    await user.click(
+      screen.getByRole('button', { name: /Persona: Interview coach/ }),
+    )
+    const pendingRow = screen.getByRole('button', {
+      name: 'Interview coach — Yours',
+    })
+    const archivedRow = screen.getByRole('button', {
+      name: 'Old coach — Yours',
+    })
+    const describedText = (row: HTMLElement) =>
+      row
+        .getAttribute('aria-describedby')!
+        .split(' ')
+        .map((id) => document.getElementById(id)?.textContent ?? '')
+        .join(' ')
+    expect(describedText(pendingRow)).toContain('Pending')
+    expect(describedText(archivedRow)).toContain('Archived')
+    expect(archivedRow).toBeDisabled()
+  })
+
+  it('uses the shared action rule helper for unlocked duplicates and locked omitted copyable rows', async () => {
+    const user = userEvent.setup()
+    renderSwitcher({
+      personas: [
+        { id: 'u', name: 'Unlocked row', scope: 'user' },
+        {
+          id: 'l',
+          name: 'Locked omitted',
+          scope: 'organization',
+          rowLocked: true,
+        },
+        {
+          id: 'lc',
+          name: 'Locked copyable',
+          scope: 'organization',
+          rowLocked: true,
+          copyable: true,
+        },
+      ],
+      currentId: 'u',
+    })
+    await user.click(
+      screen.getByRole('button', { name: /Persona: Unlocked row/ }),
+    )
+    expect(
+      screen.getByRole('button', { name: 'Duplicate Unlocked row' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Duplicate Locked omitted' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Duplicate Locked copyable' }),
+    ).toBeInTheDocument()
+  })
+
+  it('compacts long tag filters with show-all/count and always-available clear when selected', async () => {
+    const user = userEvent.setup()
+    const manyTags: PersonaItem[] = Array.from({ length: 9 }, (_, index) => ({
+      id: `p${index}`,
+      name: `Persona ${index}`,
+      scope: 'user',
+      tags: [{ label: `Tag ${index}` }],
+    }))
+    renderSwitcher({
+      personas: manyTags,
+      currentId: 'p0',
+      selectedTags: ['Tag 0'],
+      onSelectedTagsChange: vi.fn(),
+    })
+    await user.click(
+      screen.getByRole('button', { name: /Persona: Persona 0/ }),
+    )
+    const group = screen.getByRole('group', { name: 'Filter by tags' })
+    expect(within(group).getByText('1 tag')).toBeInTheDocument()
+    expect(within(group).getByRole('button', { name: 'Clear filters' })).toBeInTheDocument()
+    expect(
+      within(group).getByRole('button', { name: 'Show all 9 tags' }),
+    ).toHaveAttribute('aria-expanded', 'false')
+    expect(within(group).getByText('+3')).toBeInTheDocument()
+    await user.click(
+      within(group).getByRole('button', { name: 'Show all 9 tags' }),
+    )
+    expect(within(group).getByRole('button', { name: 'Show fewer tags' })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    expect(within(group).getByRole('button', { name: 'Tag 8' })).toBeInTheDocument()
+    const back = screen.queryByRole('button', { name: 'Back' })
+    if (back) expect(back.className).not.toContain('size-8')
+    const chip = within(group).getByRole('button', { name: 'Tag 0' })
+    expect(chip.className).toContain('max-sm:min-h-11')
   })
 })

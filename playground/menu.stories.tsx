@@ -6,6 +6,8 @@ import {
   MenuContent,
   MenuItem,
   MenuLabel,
+  MenuRadioGroup,
+  MenuRadioItem,
   MenuSeparator,
   MenuTrigger,
 } from '../src/components/menu/Menu'
@@ -40,6 +42,26 @@ export const CompoundMenu = () => (
     </MenuContent>
   </Menu>
 )
+
+export const RadioMenu = () => {
+  const [locale, setLocale] = useState('en')
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <Button variant="outline">Locale: {locale}</Button>
+      </MenuTrigger>
+      <MenuContent>
+        <MenuRadioGroup value={locale} onValueChange={setLocale}>
+          <MenuRadioItem value="en">English</MenuRadioItem>
+          <MenuRadioItem value="el">Ελληνικά</MenuRadioItem>
+          <MenuRadioItem value="de" disabled>
+            Deutsch (unavailable)
+          </MenuRadioItem>
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
+  )
+}
 
 export const ContextMenuStory = () => {
   const [point, setPoint] = useState<{ x: number; y: number } | null>(null)

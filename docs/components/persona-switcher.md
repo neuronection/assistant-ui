@@ -69,10 +69,12 @@ import {
 | `tags` | `PersonaTag[]` | Optional tags `{ label, icon?, imageUrl? }`; rendered as chips and used for tag filtering and search. Labels are authored data. |
 | `isDefault` | `boolean` | Default marker and sort-first within the group. |
 | `defaultLocked` | `boolean` | With `isDefault`, renders “Managed by your organization”. |
-| `rowLocked` | `boolean` | Read-only row; Duplicate is offered when `copyable` is not `false`. |
-| `copyable` | `boolean` | `false` hides Duplicate. |
+| `rowLocked` | `boolean` | Read-only row; Duplicate requires explicit `copyable: true` (see the shared action-rule helper exported from this module and `persona-list`). |
+| `copyable` | `boolean` | `false` hides Duplicate; `true` allows Duplicate on a locked row. |
+| `locked` | `boolean` | Locked marker carried for shared action rules. |
 | `archived` | `boolean` | Archived marker; not selectable for a new chat. |
-| `unavailable` | `boolean` | Not-available marker; disabled row. |
+| `unavailable` | `boolean` | Not-available marker (warning/outline tone); disabled row. |
+| `unavailableReason` | `string` | Authored reason shown in row meta and state description. |
 | `replyLanguage` | `string` | Endonym shown when the reply language is not Auto. |
 | `toolsSummary` | `string` | App-supplied summary (“3 tools”, “No extra tools”). |
 
@@ -80,12 +82,23 @@ import {
 and native button props; it renders a real button named
 `Persona: {name}. Change persona`. When `pendingPersona` is provided the
 trigger visibly shows the pending persona avatar and name, the Pending badge,
-and the pending note appended to its accessible name (`aria-label`) and
-`title` (e.g. `Persona: Research. Change persona Pending: Research — applies
-from your next message`). `PersonaAvatar` is decorative (`aria-hidden`).
-`PersonaScopeBadge` renders a scope chip with an optional label.
+and uses the non-duplicating pending accessible name
+`Persona: {name}. Change persona — Pending, applies from your next message`
+(`labels.pendingTrigger(name)`), while the badge/tooltip `title` and button
+`title` still carry `labels.pendingNote(name)` (e.g. `Pending: Research —
+applies from your next message`). The pending accessible name is explicit
+and asserted in tests; the product switch strip owns the live-region
+announcement so the trigger never double-announces. `PersonaAvatar` is
+decorative (`aria-hidden`) and renders only validated
+`data:image/(png|jpeg|webp);base64,…` avatar URLs (unsafe schemes fall back to
+icon/letter). `PersonaScopeBadge` renders a scope chip with an optional label.
 `PersonaPickerScreen` renders the same picker as an inline `role="region"`
 (bubble), with an optional Back control.
+
+Compatibility note: `PersonaTrigger` pending identity and the non-duplicating
+pending accessible name are intentional behavior changes compared with
+earlier releases that rendered the active persona or concatenated the active
+label and pending note.
 
 ## controlled contract
 
@@ -105,21 +118,34 @@ never fetches, never resolves defaults and never writes a persona.
   the bar is omitted when no persona has tags or `enableTagFilter` is false.
   Chips are `aria-pressed` toggle buttons; multi-select uses `any` (default)
   or `all` matching. `selectedTags`/`onSelectedTagsChange` provide the
-  controlled form; without `selectedTags` the selection is internal.
+  controlled form; without `selectedTags` the selection is internal. The bar
+  caps visible chips at six with a show-all/show-fewer toggle and `+N`
+  remainder, scrolls within a bounded height so the popover cannot blow out,
+  and always shows the selected count plus Clear filters while tags are
+  selected.
+- row action visibility uses the exported `personaActionRules` helper shared
+  with [`persona-list`](./persona-list.md); locked rows require explicit
+  `copyable: true` to offer Duplicate.
 - `archived`/`unavailable` rows are disabled; `rowLocked` rows stay usable
+- the popover variant is a modal Radix popover (`modal`, `aria-modal="true"`,
+  focus trap/restore, background inertness); the trigger chevron rotates from
+  `aria-expanded`/`data-expanded`, never a Radix-only selector.
 - `forwardRef` lands on the root (`PersonaSwitcher` / `PersonaPickerScreen`).
 
 ## label / i18n contract
 
 All copy comes from `labels` (partial merge over English defaults). Function
-labels: `trigger(name)`, `pendingNote(name)`, `makeDefault(name)`,
-`duplicate(name)`, `scopeLabel(scope)`, `rowLabel(name, scope)`,
-`replyLanguage(language)`, `emptyQuery(query)`, `noMatchForTags(tags)`,
-`tagChipLabel(tag)`, `removeTag(tag)`, `tagsCount(n)`. Tag-filter strings:
-`filterByTags`, `clearFilters`. Persona names, descriptions and tag labels are
-data and are never translated by the library. `scopeLabel` supplies the
-product's scope term (“Yours”, “Organization”, “System”, “Built-in”) for both
-the group heading and the badge.
+labels: `trigger(name)`, `pendingTrigger(name)`, `pendingNote(name)`,
+`makeDefault(name)`, `duplicate(name)`, `scopeLabel(scope)`,
+`rowLabel(name, scope)`, `replyLanguage(language)`, `emptyQuery(query)`,
+`noMatchForTags(tags)`, `tagChipLabel(tag)`, `removeTag(tag)`, `tagsCount(n)`,
+`showAllTags(count)`. Tag-filter strings: `filterByTags`, `clearFilters`,
+`showFewerTags`. Persona names, descriptions and tag labels are data and are
+never translated by the library. `scopeLabel` supplies the product's scope
+term (“Yours”, “Organization”, “System”, “Built-in”) for both the group
+heading and the badge. Hosts that override `trigger` for localization should
+also override `pendingTrigger` so the pending accessible name stays in their
+language.
 
 ## examples
 
@@ -190,24 +216,32 @@ const personas = [
 
 The trigger is a real button named `Persona: {name}. Change persona`; it is
 never avatar-only. With a pending persona the button shows the pending avatar
-and name, the Pending badge, and the pending note in both `aria-label` and
-`title`. The popover is a focus-trapped `role="dialog"` named
-“Choose a persona” with Escape closing and focus returning to the trigger;
-outside interaction closes it. The inline variant is a labelled `role="region"`
-with Back, and selection/Back return focus to `returnFocusRef` (or the
-trigger). Rows are native buttons with `aria-current`, an accessible name of
-name + scope, and description/tool summary/tag chips wired through
-`aria-describedby`; tag chips contain no nested interactive elements. The tag
+and name, the Pending badge, and the exact accessible name
+`Persona: {name}. Change persona — Pending, applies from your next message`
+(no duplicated persona note in `aria-label`); the badge/tooltip `title` still
+carries `Pending: {name} — applies from your next message`. The popover is a
+modal focus-trapped `role="dialog"` with `aria-modal="true"` named “Choose a
+persona”, Escape closing and focus returning to the trigger; outside
+interaction closes it. The inline variant is a labelled `role="region"` with
+Back, and selection/Back return focus to `returnFocusRef` (or the trigger).
+Rows are native buttons with `aria-current`, an accessible name of name +
+scope, and `aria-describedby` wiring description, hidden state text
+(Current/Default/Pending/Archived/Not available + reason/Managed/Read-only),
+reply language/tools summary and tag chips; tag chips contain no nested
+interactive elements. Unavailable markers use warning/outline tone. The tag
 filter bar is a labelled `role="group"` of native `aria-pressed` toggle
-buttons with a focus ring; selections update `aria-pressed`, Enter/Space
-activate a chip, Tab reaches chips in DOM order and ArrowDown moves to the
-first enabled row. Filter-empty states announce `noMatchForTags` through a
-`role="status"` live region. ArrowDown/ArrowUp/Home/End walk rows; Enter on
-the search field selects the first enabled row; the current row scrolls into
-view. The panel width is `min(22.5rem, calc(100vw - 2rem))` and the middle
-list scrolls internally, so the 320 px rail stays readable. Clean under
-jest-axe closed, open, loading, empty, error, inline, RTL and with tag filters
-active or empty; see [accessibility.md](../accessibility.md).
+buttons with a focus ring and 44 px `max-sm` targets; selections update
+`aria-pressed`, Enter/Space activate a chip, Tab reaches chips in DOM order
+and ArrowDown moves to the first enabled row. Filter-empty states announce
+`noMatchForTags` through a `role="status"` live region. ArrowDown/ArrowUp/
+Home/End walk rows; Enter on the search field selects the first enabled row;
+the current row scrolls into view. Roving tabindex is not applied: Tab walks
+every row/action in DOM order and arrows move between rows (documented
+behavior). Transitions are disabled under reduced motion. The panel width is
+`min(22.5rem, calc(100vw - 2rem))` and the middle list scrolls internally, so
+the 320 px rail stays readable. Clean under jest-axe closed, open, loading,
+empty, error, inline, RTL and with tag filters active or empty; see
+[accessibility.md](../accessibility.md).
 
 ## related
 

@@ -42,7 +42,7 @@
     --as-overlay: oklch(0 0 0 / 0.6);
 
     --as-z-modal: 50;
-    --as-z-popover: 50;
+    --as-z-popover: 60;
 
     --as-radius-sm: calc(var(--as-radius) - 0.25rem);
     --as-radius: 0.625rem;
@@ -414,6 +414,13 @@
  */
 [data-as='settings-shell'] {
   container-type: inline-size;
+}
+
+[data-as='persona-card-grid'] {
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, var(--as-persona-card-min, 240px)), 1fr)
+  );
 }
 
 [data-as='settings-shell-body'] {

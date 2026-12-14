@@ -364,6 +364,7 @@ export {
 export {
   SettingsShell,
   type SettingsNavItem,
+  type SettingsShellBack,
   type SettingsShellProps,
 } from './components/settings-shell'
 export {
@@ -507,8 +508,10 @@ export {
   MenuTrigger,
   MenuContent,
   MenuGroup,
+  MenuRadioGroup,
   MenuItem,
   MenuCheckboxItem,
+  MenuRadioItem,
   MenuSeparator,
   MenuSub,
   MenuSubTrigger,
@@ -517,6 +520,7 @@ export {
   ActionMenu,
   type MenuItemProps,
   type MenuCheckboxItemProps,
+  type MenuRadioItemProps,
   type ActionMenuItem,
   type ActionMenuProps,
 } from './components/menu'
@@ -970,13 +974,33 @@ export {
   type PersonaTriggerProps,
 } from './components/persona-switcher'
 export {
+  personaActionRules,
+  type PersonaActionRuleInput,
+  type PersonaActionRules,
+} from './components/persona-switcher'
+export {
+  PersonaAccentPicker,
   PersonaAvatarPicker,
+  PersonaIconPicker,
   PersonaImageError,
+  PersonaResponseLanguageField,
   PersonaTagChip,
   PersonaTagEditor,
+  PERSONA_ACCENTS,
   PERSONA_AVATAR_MAX_BYTES,
   PERSONA_AVATAR_SIZE,
+  PERSONA_DESCRIPTION_MAX,
+  PERSONA_IMAGE_MAX_SOURCE_BYTES,
+  PERSONA_IMAGE_MAX_SOURCE_DIMENSION,
+  PERSONA_IMAGE_MAX_SOURCE_PIXELS,
+  PERSONA_LANGUAGE_NOTES_MAX,
+  PERSONA_LOCALE_DESCRIPTION_MAX,
+  PERSONA_LOCALE_LANGUAGE_NOTES_MAX,
+  PERSONA_LOCALE_NAME_MAX,
   PERSONA_MAX_TAGS,
+  PERSONA_NAME_MAX,
+  PERSONA_PROMPT_HARD_MAX,
+  PERSONA_PROMPT_SOFT_MAX,
   PERSONA_TAG_ICON_MAX,
   PERSONA_TAG_IMAGE_MAX_BYTES,
   PERSONA_TAG_IMAGE_SIZE,
@@ -984,10 +1008,21 @@ export {
   dataUrlByteLength,
   encodeImageFile,
   isPersonaImageType,
+  isSafePersonaHref,
+  isSafePersonaImageUrl,
+  safePersonaHref,
+  safePersonaImageUrl,
   type EncodeImageFileOptions,
+  type PersonaAccentPickerLabels,
+  type PersonaAccentPickerProps,
   type PersonaAvatarPickerLabels,
   type PersonaAvatarPickerProps,
+  type PersonaIconPickerLabels,
+  type PersonaIconPickerOption,
+  type PersonaIconPickerProps,
   type PersonaImageErrorCode,
+  type PersonaResponseLanguageFieldLabels,
+  type PersonaResponseLanguageFieldProps,
   type PersonaTag,
   type PersonaTagChipProps,
   type PersonaTagEditorLabels,
@@ -996,6 +1031,7 @@ export {
 export {
   PersonaCard,
   PersonaCardGrid,
+  type PersonaCardActionId,
   type PersonaCardGridIcons,
   type PersonaCardGridLabels,
   type PersonaCardGridProps,
@@ -1003,6 +1039,29 @@ export {
   type PersonaCardProps,
   type PersonaCardStatusTone,
 } from './components/persona-list'
+export {
+  PersonaLocalesEditor,
+  type PersonaLocaleRow,
+  type PersonaLocaleSource,
+  type PersonaLocaleStatus,
+  type PersonaLocalesEditorLabels,
+  type PersonaLocalesEditorProps,
+} from './components/persona-locales'
+export {
+  PersonaSwitchStrip,
+  type PersonaSwitchStripLabels,
+  type PersonaSwitchStripProps,
+  type PersonaSwitchStripState,
+} from './components/persona-switch-strip'
+export {
+  PersonaPublishDialog,
+  PersonaVersionHistory,
+  type PersonaPublishDialogLabels,
+  type PersonaPublishDialogProps,
+  type PersonaVersion,
+  type PersonaVersionHistoryLabels,
+  type PersonaVersionHistoryProps,
+} from './components/persona-version-history'
 export {
   TemplatePromptField,
   type TemplatePromptFieldLabels,

@@ -1,6 +1,7 @@
 export {
   PersonaCard,
   PersonaCardGrid,
+  type PersonaCardActionId,
   type PersonaCardGridIcons,
   type PersonaCardGridLabels,
   type PersonaCardGridProps,
@@ -8,3 +9,17 @@ export {
   type PersonaCardProps,
   type PersonaCardStatusTone,
 } from './PersonaList'
+export {
+  isSafePersonaHref,
+  isSafePersonaImageUrl,
+  matchesPersonaQuery,
+  personaActionRules,
+  personaIsSelectable,
+  personaMatchesTags,
+  safePersonaHref,
+  safePersonaImageUrl,
+  uniquePersonaTags,
+  type PersonaActionRuleInput,
+  type PersonaActionRules,
+  type PersonaTagLike,
+} from '../../lib/persona'

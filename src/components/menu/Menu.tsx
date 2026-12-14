@@ -6,6 +6,7 @@ import { cn } from '../../lib/utils'
 export const Menu = DropdownMenuPrimitive.Root
 export const MenuTrigger = DropdownMenuPrimitive.Trigger
 export const MenuGroup = DropdownMenuPrimitive.Group
+export const MenuRadioGroup = DropdownMenuPrimitive.RadioGroup
 
 export const MenuContent = React.forwardRef<
   React.ComponentRef<typeof DropdownMenuPrimitive.Content>,
@@ -120,7 +121,7 @@ export const MenuSeparator = React.forwardRef<
 })
 
 const menuItemBaseClass =
-  'flex w-full cursor-pointer select-none items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm outline-none transition-colors duration-100 hover:bg-[var(--as-secondary)] focus:bg-[var(--as-secondary)] data-[highlighted]:bg-[var(--as-secondary)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0'
+  'flex w-full cursor-pointer select-none items-center gap-2.5 rounded-lg px-2 py-2 text-left text-sm outline-none transition-colors duration-100 hover:bg-[var(--as-secondary)] focus:bg-[var(--as-secondary)] data-[highlighted]:bg-[var(--as-secondary)] data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 max-sm:min-h-11 motion-reduce:transition-none'
 
 export interface MenuCheckboxItemProps
   extends React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.CheckboxItem> {
@@ -166,6 +167,51 @@ export const MenuCheckboxItem = React.forwardRef<
         </svg>
       </DropdownMenuPrimitive.ItemIndicator>
     </DropdownMenuPrimitive.CheckboxItem>
+  )
+})
+
+export interface MenuRadioItemProps
+  extends React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.RadioItem> {
+  icon?: LucideIcon
+  danger?: boolean
+  pending?: boolean
+}
+
+export const MenuRadioItem = React.forwardRef<
+  React.ComponentRef<typeof DropdownMenuPrimitive.RadioItem>,
+  MenuRadioItemProps
+>(function MenuRadioItem(
+  { className, icon: Icon, danger, disabled, pending, children, ...props },
+  ref,
+) {
+  return (
+    <DropdownMenuPrimitive.RadioItem
+      ref={ref}
+      disabled={disabled || pending}
+      aria-busy={pending || undefined}
+      className={cn(
+        menuItemBaseClass,
+        danger && 'text-[var(--as-danger)] focus:bg-[var(--as-danger)]/10',
+        className,
+      )}
+      {...props}
+    >
+      {Icon ? <Icon aria-hidden /> : null}
+      {children}
+      <DropdownMenuPrimitive.ItemIndicator className="ml-auto inline-flex items-center justify-center">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="M20 6 9 17l-5-5" />
+        </svg>
+      </DropdownMenuPrimitive.ItemIndicator>
+    </DropdownMenuPrimitive.RadioItem>
   )
 })
 

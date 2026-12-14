@@ -279,3 +279,35 @@ export const AvatarsInTrigger = () => (
     size="sm"
   />
 )
+
+const manyTagPersonas: PersonaItem[] = Array.from({ length: 10 }, (_, index) => ({
+  id: `tagged-${index}`,
+  name: `Persona ${index + 1}`,
+  scope: index === 0 ? 'user' : 'system',
+  description: 'Persona with several tags.',
+  tags: [{ label: `Topic ${index + 1}` }, { label: 'Shared' }],
+}))
+
+export const ManyTags = () => (
+  <div style={{ width: 360 }}>
+    <PersonaPickerScreen
+      personas={manyTagPersonas}
+      currentId="tagged-0"
+      onSelect={noop}
+      onSetDefault={noop}
+      selectedTags={['Shared']}
+      onSelectedTagsChange={noop}
+    />
+  </div>
+)
+
+export const UnavailableReason = () => (
+  <div style={{ width: 360 }}>
+    <PersonaPickerScreen
+      personas={personas}
+      currentId="interview"
+      onSelect={noop}
+      onSetDefault={noop}
+    />
+  </div>
+)
