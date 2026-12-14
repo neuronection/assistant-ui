@@ -163,7 +163,7 @@ const defaultScopeLabels: Record<PersonaScope, string> = {
 const defaultLabels: PersonaSwitcherLabels = {
   trigger: (name) => `Persona: ${name}. Change persona`,
   triggerEmpty: 'Choose a persona',
-  pendingNote: (name) => `Pending: ${name}`,
+  pendingNote: (name) => `Pending: ${name} — applies from your next message`,
   panelTitle: 'Choose a persona',
   panelDescription:
     'A persona changes how the assistant replies here. It only uses tools you already have.',
@@ -292,18 +292,21 @@ export const PersonaTrigger = React.forwardRef<HTMLButtonElement, PersonaTrigger
       labels: labelsProp,
       icons,
       className,
+      title: titleProp,
       ...props
     },
     ref,
   ) {
     const labels = { ...defaultLabels, ...labelsProp }
     const TriggerIcon = icons?.trigger ?? UserRound
+    const displayPersona = pendingPersona ?? persona
     const pendingLabel = pendingPersona
       ? labels.pendingNote(pendingPersona.name)
       : null
-    const accessibleName = persona
-      ? [labels.trigger(persona.name), pendingLabel].filter(Boolean).join(' ')
+    const accessibleName = displayPersona
+      ? [labels.trigger(displayPersona.name), pendingLabel].filter(Boolean).join(' ')
       : [labels.triggerEmpty, pendingLabel].filter(Boolean).join(' ')
+    const title = [pendingLabel, titleProp].filter(Boolean).join(' ') || undefined
 
     return (
       <button
@@ -311,14 +314,15 @@ export const PersonaTrigger = React.forwardRef<HTMLButtonElement, PersonaTrigger
         type="button"
         data-as="persona-trigger"
         aria-label={accessibleName}
+        title={title}
         className={cn(
           'flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-full p-0.5 pe-2 text-start transition-colors hover:bg-[var(--as-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)] disabled:pointer-events-none disabled:opacity-50',
           className,
         )}
         {...props}
       >
-        {persona ? (
-          <PersonaAvatar persona={persona} size={size === 'md' ? 'md' : 'sm'} />
+        {displayPersona ? (
+          <PersonaAvatar persona={displayPersona} size={size === 'md' ? 'md' : 'sm'} />
         ) : (
           <span
             aria-hidden="true"
@@ -341,7 +345,7 @@ export const PersonaTrigger = React.forwardRef<HTMLButtonElement, PersonaTrigger
             size === 'md' ? 'max-w-48' : 'max-w-40',
           )}
         >
-          {persona ? persona.name : labels.triggerEmpty}
+          {displayPersona ? displayPersona.name : labels.triggerEmpty}
         </bdi>
         {pendingPersona ? (
           <Badge variant="warning" title={pendingLabel ?? undefined}>
