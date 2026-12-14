@@ -644,7 +644,7 @@ describe('PersonaCardGrid', () => {
     const open = handoff.querySelector('[data-as="persona-card-open"]')!
     const describedBy = open.getAttribute('aria-describedby')
     expect(describedBy).toBeTruthy()
-    const description = handoff.querySelector(`#${describedBy}`)!
+    const description = document.getElementById(describedBy!)!
     expect(description.textContent).toContain('Default')
     expect(description.textContent).toContain('Imported')
     expect(description.textContent).toContain('Archived')
