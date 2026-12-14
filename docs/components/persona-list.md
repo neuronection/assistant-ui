@@ -165,7 +165,7 @@ All copy comes from `labels` (partial merge over English defaults):
 `archiveNamed(name)`, `publishNamed(name)`, `lockNamed(name)`,
 `unlockNamed(name)`, `historyNamed(name)`, `scopeLabel(scope)`,
 `defaultBadge`, `importedBadge`, `archivedBadge`, `unavailableBadge`,
-`managedByOrg`, `replyLanguage(language)`, `secondaryOverflow(count)`.
+`managedByOrg`, `rowLocked`, `replyLanguage(language)`, `secondaryOverflow(count)`.
 Persona names, descriptions, tag labels, status labels, reasons and `meta`
 are authored data and are never translated by the library.
 

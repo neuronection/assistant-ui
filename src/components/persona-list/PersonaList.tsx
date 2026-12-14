@@ -94,6 +94,7 @@ export interface PersonaCardGridLabels {
   archivedBadge: string
   unavailableBadge: string
   managedByOrg: string
+  rowLocked: string
   replyLanguage: (language: string) => string
   secondaryOverflow: (count: number) => string
 }
@@ -154,6 +155,7 @@ const defaultLabels: PersonaCardGridLabels = {
   archivedBadge: 'Archived',
   unavailableBadge: 'Not available',
   managedByOrg: 'Managed by your organization',
+  rowLocked: 'Read-only',
   replyLanguage: (language) => `Replies in ${language}`,
   secondaryOverflow: (count) => `${count} more markers`,
 }
@@ -293,7 +295,7 @@ export const PersonaCard = React.forwardRef<HTMLElement, PersonaCardProps>(
       persona.unavailable ? labels.unavailableBadge : null,
       persona.unavailableReason ?? null,
       showManaged ? labels.managedByOrg : null,
-      persona.rowLocked ? 'Read-only' : null,
+      persona.rowLocked ? labels.rowLocked : null,
       ...tags.map((tag) => tag.label),
       persona.replyLanguage ? labels.replyLanguage(persona.replyLanguage) : null,
     ]
