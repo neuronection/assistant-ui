@@ -1341,6 +1341,14 @@ export const PersonaSwitcher = React.forwardRef<HTMLDivElement, PersonaSwitcherP
               collisionPadding={8}
               onOpenAutoFocus={(event) => {
                 event.preventDefault()
+                // Focus synchronously so nested modal scopes (e.g. a chat
+                // drawer) do not pull focus back to the trigger before the
+                // body's autoFocus effect runs.
+                const content = event.currentTarget as unknown as HTMLElement | null
+                const target =
+                  content?.querySelector<HTMLElement>('[data-as="persona-search-toggle"]') ??
+                  content?.querySelector<HTMLElement>('input')
+                target?.focus()
               }}
               onEscapeKeyDown={(event) => {
                 const active = document.activeElement
