@@ -66,6 +66,7 @@ export interface PersonaSwitcherLabels {
   panelTitle: string
   panelDescription: string
   searchLabel: string
+  searchButton: string
   searchPlaceholder: string
   empty: string
   emptyQuery: (query: string) => string
@@ -139,6 +140,8 @@ export interface PersonaSwitcherProps {
   enableTagFilter?: boolean
   selectedTags?: string[]
   onSelectedTagsChange?: (labels: string[]) => void
+  searchCollapsible?: boolean
+  searchInitiallyOpen?: boolean
   labels?: Partial<PersonaSwitcherLabels>
   icons?: PersonaSwitcherIcons
   className?: string
@@ -162,6 +165,8 @@ export interface PersonaPickerScreenProps {
   enableTagFilter?: boolean
   selectedTags?: string[]
   onSelectedTagsChange?: (labels: string[]) => void
+  searchCollapsible?: boolean
+  searchInitiallyOpen?: boolean
   labels?: Partial<PersonaSwitcherLabels>
   icons?: PersonaSwitcherIcons
   className?: string
@@ -184,6 +189,7 @@ const defaultLabels: PersonaSwitcherLabels = {
   panelDescription:
     'A persona changes how the assistant replies here. It only uses tools you already have.',
   searchLabel: 'Search personas',
+  searchButton: 'Search personas',
   searchPlaceholder: 'Search personas',
   empty: 'No personas available',
   emptyQuery: (query) => `No personas match “${query}”`,
@@ -436,6 +442,9 @@ interface PersonaPickerBodyProps {
   enableTagFilter?: boolean
   selectedTags?: string[]
   onSelectedTagsChange?: (labels: string[]) => void
+  searchCollapsible?: boolean
+  searchInitiallyOpen?: boolean
+  autoFocus?: boolean
   labels: PersonaSwitcherLabels
   icons: PersonaSwitcherIcons
   searchRef: React.RefObject<HTMLInputElement | null>
@@ -460,6 +469,9 @@ function PersonaPickerBody({
   enableTagFilter = true,
   selectedTags,
   onSelectedTagsChange,
+  searchCollapsible = true,
+  searchInitiallyOpen = false,
+  autoFocus = false,
   labels,
   icons,
   searchRef,
@@ -467,9 +479,65 @@ function PersonaPickerBody({
   const uid = React.useId()
   const rootRef = React.useRef<HTMLDivElement>(null)
   const currentRowRef = React.useRef<HTMLButtonElement>(null)
+  const searchToggleRef = React.useRef<HTMLButtonElement>(null)
+  const openFocusRef = React.useRef(false)
   const [search, setSearch] = React.useState('')
+  const [searchOpen, setSearchOpen] = React.useState(
+    () => !searchCollapsible || searchInitiallyOpen,
+  )
+  const initialSearchOpenRef = React.useRef(searchOpen)
   const [internalSelectedTags, setInternalSelectedTags] = React.useState<string[]>([])
   const [showAllTags, setShowAllTags] = React.useState(false)
+  const searchId = `${uid}-persona-search`
+
+  React.useEffect(() => {
+    if (!autoFocus) return
+    if (initialSearchOpenRef.current) {
+      searchRef.current?.focus()
+    } else {
+      searchToggleRef.current?.focus()
+    }
+  }, [autoFocus, searchRef])
+
+  React.useEffect(() => {
+    if (!searchOpen || !openFocusRef.current) return
+    openFocusRef.current = false
+    searchRef.current?.focus()
+  }, [searchOpen, searchRef])
+
+  const closeSearch = () => {
+    setSearchOpen(false)
+    setSearch('')
+    searchToggleRef.current?.focus()
+  }
+
+  const toggleSearch = () => {
+    if (searchOpen) {
+      closeSearch()
+    } else {
+      openFocusRef.current = true
+      setSearchOpen(true)
+    }
+  }
+
+  const onSearchKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Escape') return
+    event.preventDefault()
+    event.stopPropagation()
+    if (search.length > 0) {
+      setSearch('')
+    } else {
+      closeSearch()
+    }
+  }
+
+  const focusSearchOrToggle = () => {
+    if (searchOpen) {
+      searchRef.current?.focus()
+    } else {
+      searchToggleRef.current?.focus()
+    }
+  }
 
   const activeSelectedTags = selectedTags ?? internalSelectedTags
   const selectedLower = React.useMemo(
@@ -620,21 +688,40 @@ function PersonaPickerBody({
             {labels.panelDescription}
           </p>
         </div>
+        {searchCollapsible ? (
+          <Button
+            ref={searchToggleRef}
+            type="button"
+            size="icon"
+            variant="ghost"
+            data-as="persona-search-toggle"
+            data-active={searchOpen || undefined}
+            className="size-8 shrink-0 rounded-[var(--as-radius-sm)] aria-[expanded=true]:bg-[var(--as-secondary)] max-sm:size-11"
+            aria-label={labels.searchButton}
+            title={labels.searchButton}
+            aria-expanded={searchOpen}
+            aria-controls={searchOpen ? searchId : undefined}
+            onClick={toggleSearch}
+          >
+            <Search aria-hidden="true" />
+          </Button>
+        ) : null}
       </div>
 
-      <div className="p-2">
-        <SearchInput
-          // React 19 types include null in RefObject; React 18 does not.
-          ref={searchRef as React.RefObject<HTMLInputElement>}
-          value={search}
-          onChange={setSearch}
-          onSubmit={selectFirst}
-          placeholder={labels.searchPlaceholder}
-          ariaLabel={labels.searchLabel}
-          clearLabel={labels.clearSearch}
-          autoFocus
-        />
-      </div>
+      {searchOpen ? (
+        <div id={searchId} className="p-2" onKeyDown={onSearchKeyDown}>
+          <SearchInput
+            // React 19 types include null in RefObject; React 18 does not.
+            ref={searchRef as React.RefObject<HTMLInputElement>}
+            value={search}
+            onChange={setSearch}
+            onSubmit={selectFirst}
+            placeholder={labels.searchPlaceholder}
+            ariaLabel={labels.searchLabel}
+            clearLabel={labels.clearSearch}
+          />
+        </div>
+      ) : null}
 
       {showTagFilter ? (
         <div
@@ -779,7 +866,7 @@ function PersonaPickerBody({
                   className="max-sm:min-h-11"
                   onClick={() => {
                     clearTagFilters()
-                    searchRef.current?.focus()
+                    focusSearchOrToggle()
                   }}
                 >
                   {labels.clearFilters}
@@ -1051,6 +1138,8 @@ export const PersonaPickerScreen = React.forwardRef<
     enableTagFilter = true,
     selectedTags,
     onSelectedTagsChange,
+    searchCollapsible = true,
+    searchInitiallyOpen = false,
     labels: labelsProp,
     icons: iconsProp,
     className,
@@ -1064,10 +1153,6 @@ export const PersonaPickerScreen = React.forwardRef<
   const icons = iconsProp ?? {}
   const searchRef = React.useRef<HTMLInputElement>(null)
 
-  React.useEffect(() => {
-    if (autoFocusSearch) searchRef.current?.focus()
-  }, [autoFocusSearch])
-
   return (
     <section
       ref={ref}
@@ -1075,7 +1160,7 @@ export const PersonaPickerScreen = React.forwardRef<
       role="region"
       aria-label={labels.panelTitle}
       className={cn(
-        'flex max-h-[min(70vh,520px)] min-h-0 flex-col overflow-hidden rounded-[var(--as-radius-lg)] border border-[var(--as-border)] bg-[var(--as-surface-raised)] text-[var(--as-fg)] shadow-[var(--as-shadow-3)]',
+        'flex max-h-[min(78vh,560px)] min-h-0 flex-col overflow-hidden rounded-[var(--as-radius-lg)] border border-[var(--as-border)] bg-[var(--as-surface-raised)] text-[var(--as-fg)] shadow-[var(--as-shadow-3)]',
         className,
       )}
     >
@@ -1097,6 +1182,9 @@ export const PersonaPickerScreen = React.forwardRef<
         enableTagFilter={enableTagFilter}
         selectedTags={selectedTags}
         onSelectedTagsChange={onSelectedTagsChange}
+        searchCollapsible={searchCollapsible}
+        searchInitiallyOpen={searchInitiallyOpen}
+        autoFocus={autoFocusSearch}
         labels={labels}
         icons={icons}
         searchRef={searchRef}
@@ -1128,6 +1216,8 @@ export const PersonaSwitcher = React.forwardRef<HTMLDivElement, PersonaSwitcherP
       enableTagFilter = true,
       selectedTags,
       onSelectedTagsChange,
+      searchCollapsible = true,
+      searchInitiallyOpen = false,
       labels: labelsProp,
       icons: iconsProp,
       className,
@@ -1205,6 +1295,8 @@ export const PersonaSwitcher = React.forwardRef<HTMLDivElement, PersonaSwitcherP
                 enableTagFilter={enableTagFilter}
                 selectedTags={selectedTags}
                 onSelectedTagsChange={onSelectedTagsChange}
+                searchCollapsible={searchCollapsible}
+                searchInitiallyOpen={searchInitiallyOpen}
                 labels={labels}
                 icons={icons}
               />
@@ -1252,9 +1344,20 @@ export const PersonaSwitcher = React.forwardRef<HTMLDivElement, PersonaSwitcherP
               collisionPadding={8}
               onOpenAutoFocus={(event) => {
                 event.preventDefault()
-                searchRef.current?.focus()
               }}
-              className="flex max-h-[min(70vh,520px)] w-[min(22.5rem,calc(100vw_-_2rem))] flex-col overflow-hidden p-0 shadow-[var(--as-shadow-pop)]"
+              onEscapeKeyDown={(event) => {
+                const active = document.activeElement
+                if (
+                  searchRef.current &&
+                  active instanceof HTMLElement &&
+                  searchRef.current
+                    .closest('[data-as="search-input"]')
+                    ?.contains(active)
+                ) {
+                  event.preventDefault()
+                }
+              }}
+              className="flex max-h-[min(78vh,560px)] w-[min(22.5rem,calc(100vw_-_2rem))] flex-col overflow-hidden p-0 shadow-[var(--as-shadow-pop)]"
             >
               <PersonaPickerBody
                 personas={personas}
@@ -1274,6 +1377,9 @@ export const PersonaSwitcher = React.forwardRef<HTMLDivElement, PersonaSwitcherP
                 enableTagFilter={enableTagFilter}
                 selectedTags={selectedTags}
                 onSelectedTagsChange={onSelectedTagsChange}
+                searchCollapsible={searchCollapsible}
+                searchInitiallyOpen={searchInitiallyOpen}
+                autoFocus
                 labels={labels}
                 icons={icons}
                 searchRef={searchRef}

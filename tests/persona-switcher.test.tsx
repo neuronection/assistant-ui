@@ -6,6 +6,7 @@ import { axe } from 'jest-axe'
 
 import {
   PersonaAvatar,
+  PersonaPickerScreen,
   PersonaSwitcher,
   PersonaTrigger,
   PersonaScopeBadge,
@@ -266,6 +267,7 @@ describe('PersonaSwitcher', () => {
     await user.click(
       screen.getByRole('button', { name: /Persona: General assistant/ }),
     )
+    await user.click(screen.getByRole('button', { name: 'Search personas' }))
     const search = screen.getByRole('textbox', { name: 'Search personas' })
 
     await user.type(search, 'read-only')
@@ -299,6 +301,7 @@ describe('PersonaSwitcher', () => {
     await user.click(
       screen.getByRole('button', { name: /Persona: General assistant/ }),
     )
+    await user.click(screen.getByRole('button', { name: 'Search personas' }))
     await user.type(
       screen.getByRole('textbox', { name: 'Search personas' }),
       'inter',
@@ -314,8 +317,9 @@ describe('PersonaSwitcher', () => {
       name: /Persona: General assistant/,
     })
     await user.click(trigger)
-    const search = screen.getByRole('textbox', { name: 'Search personas' })
-    expect(search).toHaveFocus()
+    expect(
+      screen.getByRole('button', { name: 'Search personas' }),
+    ).toHaveFocus()
     await user.keyboard('{ArrowDown}')
     expect(screen.getByRole('button', { name: 'Interview coach — Yours' })).toHaveFocus()
     await user.keyboard('{End}')
@@ -335,12 +339,12 @@ describe('PersonaSwitcher', () => {
     await user.click(
       screen.getByRole('button', { name: /Persona: General assistant/ }),
     )
-    const search = screen.getByRole('textbox', { name: 'Search personas' })
-    expect(search).toHaveFocus()
+    const toggle = screen.getByRole('button', { name: 'Search personas' })
+    expect(toggle).toHaveFocus()
     await user.keyboard('{Shift>}{Tab}{/Shift}')
     expect(screen.getByRole('button', { name: 'New persona' })).toHaveFocus()
     await user.keyboard('{Tab}')
-    expect(search).toHaveFocus()
+    expect(toggle).toHaveFocus()
   })
 
   it('closes on an outside interaction and leaves the trigger collapsed', async () => {
@@ -423,7 +427,12 @@ describe('PersonaSwitcher', () => {
     })
     await user.click(trigger)
     const region = screen.getByRole('region', { name: 'Choose a persona' })
-    expect(within(region).getByRole('textbox', { name: 'Search personas' })).toHaveFocus()
+    expect(
+      within(region).getByRole('button', { name: 'Search personas' }),
+    ).toHaveFocus()
+    expect(
+      within(region).queryByRole('textbox', { name: 'Search personas' }),
+    ).not.toBeInTheDocument()
     await user.click(within(region).getByRole('button', { name: 'Back' }))
     expect(screen.queryByRole('region', { name: 'Choose a persona' })).not.toBeInTheDocument()
     expect(trigger).toHaveFocus()
@@ -450,7 +459,19 @@ describe('PersonaSwitcher', () => {
     )
     const dialog = screen.getByRole('dialog', { name: 'Choose a persona' })
     expect(dialog.className).toContain('100vw')
-    expect(dialog.className).toContain('max-h-[min(70vh,520px)]')
+    expect(dialog.className).toContain('max-h-[min(78vh,560px)]')
+
+    const picker = render(
+      <PersonaPickerScreen
+        personas={personas}
+        currentId="builtin"
+        onSelect={vi.fn()}
+      />,
+    )
+    expect(
+      picker.container.querySelector('[data-as="persona-picker-screen"]')
+        ?.className,
+    ).toContain('max-h-[min(78vh,560px)]')
   })
 
   it('renders standalone atoms with explicit labels', () => {
@@ -477,6 +498,12 @@ describe('PersonaSwitcher', () => {
     await user.click(
       screen.getByRole('button', { name: /Persona: General assistant/ }),
     )
+    expect(
+      await axe(document.body, {
+        rules: { region: { enabled: false } },
+      }),
+    ).toHaveNoViolations()
+    await user.click(screen.getByRole('button', { name: 'Search personas' }))
     expect(
       await axe(document.body, {
         rules: { region: { enabled: false } },
@@ -628,6 +655,7 @@ describe('PersonaSwitcher', () => {
     await user.click(
       screen.getByRole('button', { name: /Persona: General assistant/ }),
     )
+    await user.click(screen.getByRole('button', { name: 'Search personas' }))
     const search = screen.getByRole('textbox', { name: 'Search personas' })
     await user.type(search, 'research')
     expect(
@@ -920,5 +948,130 @@ describe('PersonaSwitcher', () => {
     if (back) expect(back.className).not.toContain('size-8')
     const chip = within(group).getByRole('button', { name: 'Tag 0' })
     expect(chip.className).toContain('max-sm:min-h-11')
+  })
+
+  it('hides search by default, toggles it with focus, and clears the query on collapse', async () => {
+    const user = userEvent.setup()
+    renderSwitcher()
+    await user.click(
+      screen.getByRole('button', { name: /Persona: General assistant/ }),
+    )
+    const dialog = screen.getByRole('dialog', { name: 'Choose a persona' })
+    const toggle = within(dialog).getByRole('button', { name: 'Search personas' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).not.toHaveAttribute('aria-controls')
+    expect(toggle).toHaveFocus()
+    expect(toggle.className).toContain('max-sm:size-11')
+    expect(
+      within(dialog).queryByRole('textbox', { name: 'Search personas' }),
+    ).not.toBeInTheDocument()
+
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const search = within(dialog).getByRole('textbox', {
+      name: 'Search personas',
+    })
+    expect(search).toHaveFocus()
+    expect(toggle).toHaveAttribute('aria-controls')
+    expect(
+      document.getElementById(toggle.getAttribute('aria-controls')!),
+    ).toContainElement(search)
+
+    await user.type(search, 'zzz')
+    expect(
+      within(dialog).getByText('No personas match “zzz”'),
+    ).toBeInTheDocument()
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(toggle).not.toHaveAttribute('aria-controls')
+    expect(toggle).toHaveFocus()
+    expect(
+      within(dialog).queryByRole('textbox', { name: 'Search personas' }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(dialog).getByRole('button', { name: 'Interview coach — Yours' }),
+    ).toBeInTheDocument()
+
+    await user.click(toggle)
+    expect(
+      within(dialog).getByRole('textbox', { name: 'Search personas' }),
+    ).toHaveValue('')
+  })
+
+  it('clears then collapses open search on Escape without closing the dialog', async () => {
+    const user = userEvent.setup()
+    renderSwitcher()
+    await user.click(
+      screen.getByRole('button', { name: /Persona: General assistant/ }),
+    )
+    const dialog = screen.getByRole('dialog', { name: 'Choose a persona' })
+    const toggle = within(dialog).getByRole('button', { name: 'Search personas' })
+    await user.click(toggle)
+    const search = within(dialog).getByRole('textbox', {
+      name: 'Search personas',
+    })
+    await user.type(search, 'inter')
+    await user.keyboard('{Escape}')
+    expect(search).toHaveValue('')
+    expect(search).toHaveFocus()
+    expect(dialog).toBeInTheDocument()
+    expect(
+      within(dialog).getByRole('button', { name: 'Interview coach — Yours' }),
+    ).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(
+      within(dialog).queryByRole('textbox', { name: 'Search personas' }),
+    ).not.toBeInTheDocument()
+    expect(toggle).toHaveFocus()
+    expect(dialog).toBeInTheDocument()
+  })
+
+  it('supports always-visible and initially-open search props', async () => {
+    const user = userEvent.setup()
+    const alwaysVisible = renderSwitcher({ searchCollapsible: false })
+    await user.click(
+      screen.getByRole('button', { name: /Persona: General assistant/ }),
+    )
+    const alwaysSearch = screen.getByRole('textbox', {
+      name: 'Search personas',
+    })
+    expect(alwaysSearch).toHaveFocus()
+    expect(
+      screen.queryByRole('button', { name: 'Search personas' }),
+    ).not.toBeInTheDocument()
+    await user.type(alwaysSearch, 'inter')
+    expect(
+      screen.getByRole('button', { name: 'Interview coach — Yours' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'General assistant — Built-in' }),
+    ).not.toBeInTheDocument()
+    alwaysVisible.unmount()
+
+    renderSwitcher({ searchInitiallyOpen: true })
+    await user.click(
+      screen.getByRole('button', { name: /Persona: General assistant/ }),
+    )
+    const toggle = screen.getByRole('button', { name: 'Search personas' })
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(
+      screen.getByRole('textbox', { name: 'Search personas' }),
+    ).toHaveFocus()
+  })
+
+  it('does not focus the collapsed search when autoFocusSearch is false', () => {
+    render(
+      <PersonaPickerScreen
+        personas={personas}
+        currentId="builtin"
+        onSelect={vi.fn()}
+        autoFocusSearch={false}
+      />,
+    )
+    const toggle = screen.getByRole('button', { name: 'Search personas' })
+    expect(toggle).not.toHaveFocus()
+    expect(
+      screen.queryByRole('textbox', { name: 'Search personas' }),
+    ).not.toBeInTheDocument()
   })
 })

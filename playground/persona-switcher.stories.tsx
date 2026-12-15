@@ -109,6 +109,36 @@ export const Picker = () => (
   </div>
 )
 
+export const PickerSearchCollapsed = () => (
+  <div style={{ width: 360 }}>
+    <PersonaPickerScreen
+      personas={personas}
+      currentId="interview"
+      onSelect={noop}
+      onSetDefault={noop}
+      onManage={noop}
+      onCreate={noop}
+      onDuplicate={noop}
+      searchInitiallyOpen={false}
+    />
+  </div>
+)
+
+export const PickerSearchExpanded = () => (
+  <div style={{ width: 360 }}>
+    <PersonaPickerScreen
+      personas={personas}
+      currentId="interview"
+      onSelect={noop}
+      onSetDefault={noop}
+      onManage={noop}
+      onCreate={noop}
+      onDuplicate={noop}
+      searchInitiallyOpen
+    />
+  </div>
+)
+
 export const PickerPending = () => (
   <div style={{ width: 360 }}>
     <PersonaPickerScreen
