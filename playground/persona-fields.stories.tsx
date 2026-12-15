@@ -142,3 +142,62 @@ export const DarkAdditions = () => {
     </div>
   )
 }
+
+const assetId = 'a'.repeat(64)
+
+export const AssetValues = () => {
+  const [avatar, setAvatar] = useState<{
+    asset_id: string
+    data_url: string
+  } | null>({
+    asset_id: assetId,
+    data_url: avatarPng,
+  })
+  const [tags, setTags] = useState<PersonaTag[]>([
+    { label: 'Care', icon: '🩺', imageUrl: avatarPng, assetId },
+    { label: 'Research' },
+  ])
+  return (
+    <div style={{ display: 'grid', gap: 24, maxWidth: 560, padding: 24 }}>
+      <PersonaAvatarPicker
+        value={avatar}
+        thumbUrl={`/api/v1/personas/media/${assetId}/thumb`}
+        accent="ai"
+        onChange={(src) =>
+          setAvatar(src ? { asset_id: assetId, data_url: src } : null)
+        }
+      />
+      <PersonaTagEditor tags={tags} onChange={setTags} />
+    </div>
+  )
+}
+
+export const UploadFlow = () => {
+  const [avatar, setAvatar] = useState<string | null>(null)
+  const [tags, setTags] = useState<PersonaTag[]>([{ label: 'Care', icon: '🩺' }])
+  const uploadAvatar = async (
+    _file: File,
+    { onProgress }: { onProgress: (percent: number | null) => void },
+  ) => {
+    onProgress(50)
+    await new Promise((resolve) => setTimeout(resolve, 250))
+    onProgress(100)
+    return avatarPng
+  }
+  return (
+    <div style={{ display: 'grid', gap: 24, maxWidth: 560, padding: 24 }}>
+      <PersonaAvatarPicker
+        value={avatar}
+        accent="success"
+        capture="user"
+        onChange={setAvatar}
+        onUpload={uploadAvatar}
+      />
+      <PersonaTagEditor
+        tags={tags}
+        onChange={setTags}
+        onUpload={async () => avatarPng}
+      />
+    </div>
+  )
+}

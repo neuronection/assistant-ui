@@ -147,12 +147,26 @@ describe('safe persona URLs', () => {
     expect(safePersonaHref('javascript:alert(1)')).toBeUndefined()
   })
 
-  it('accepts only validated png/jpeg/webp base64 data URLs for images', () => {
+  it('accepts validated png/jpeg/webp data URLs and same-origin media paths', () => {
+    const sha = 'a'.repeat(64)
+    const media = `/api/v1/personas/media/${sha}`
     expect(isSafePersonaImageUrl('data:image/png;base64,AAAA')).toBe(true)
     expect(isSafePersonaImageUrl('data:image/jpeg;base64,AAAA')).toBe(true)
     expect(isSafePersonaImageUrl('data:image/webp;base64,AAAA')).toBe(true)
     expect(isSafePersonaImageUrl('data:image/svg+xml;base64,AAAA')).toBe(false)
     expect(isSafePersonaImageUrl('https://cdn.example/a.png')).toBe(false)
+    expect(isSafePersonaImageUrl(media)).toBe(true)
+    expect(isSafePersonaImageUrl(`${media}/thumb`)).toBe(true)
+    expect(
+      isSafePersonaImageUrl(`${window.location.origin}${media}`),
+    ).toBe(true)
+    expect(
+      isSafePersonaImageUrl(`https://evil.example${media}`),
+    ).toBe(false)
+    expect(isSafePersonaImageUrl(`//evil.example${media}`)).toBe(false)
+    expect(isSafePersonaImageUrl('javascript:alert(1)')).toBe(false)
+    expect(isSafePersonaImageUrl(`${media}?download=1`)).toBe(false)
+    expect(safePersonaImageUrl(`${media}/thumb`)).toBe(`${media}/thumb`)
     expect(safePersonaImageUrl('data:image/gif;base64,AAAA')).toBeUndefined()
   })
 })

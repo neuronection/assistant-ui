@@ -22,6 +22,10 @@ import {
   PersonaAvatar,
   PersonaScopeBadge,
   PersonaPickerScreen,
+  isSafePersonaMediaUrl,
+  resolvePersonaAvatarSrc,
+  personaAvatarFromContract,
+  personaAvatarToContract,
 } from '@neuronection/assistant-ui/persona-switcher'
 ```
 
@@ -73,8 +77,10 @@ The `panelDescription` copy is shown only when the **About personas** info butto
 | `scope` | `'user' \| 'organization' \| 'system' \| 'builtin'` | Group and scope badge. |
 | `icon` | `LucideIcon` | Decorative avatar glyph (fallback when no avatar image or the image errors). |
 | `accent` | `'primary' \| 'ai' \| 'success' \| 'warning' \| 'neutral'` | Token accent for the avatar. |
-| `avatarUrl` | `string` | Optional avatar data URL (`data:image/(png\|jpeg\|webp);base64,...`), rendered as an `<img>` with `alt=""`; falls back to `icon`/letter on error. |
-| `tags` | `PersonaTag[]` | Optional tags `{ label, icon?, imageUrl? }`; rendered as chips and used for tag filtering and search. Labels are authored data. |
+| `avatarUrl` | `string` | Optional avatar data URL (`data:image/(png\|jpeg\|webp);base64,...`) or validated same-origin media URL (`/api/v1/personas/media/<sha256>(/thumb)?` or absolute same-origin equivalent), rendered lazily as an `<img>` with `alt=""`; remote URLs are rejected and errors fall back to `icon`/letter. |
+| `avatarAssetId` | `string` | Optional content-addressed asset id (64-hex SHA-256); derives `/api/v1/personas/media/<id>/thumb` for the compact avatar when no explicit URL is given. |
+| `avatarThumbUrl` | `string` | Optional validated same-origin thumbnail media path, preferred for the compact avatar. |
+| `tags` | `PersonaTag[]` | Optional tags `{ label, icon?, imageUrl?, assetId?, url?, thumbUrl? }`; rendered as chips and used for tag filtering and search. Labels are authored data; logo media follows the same validated asset/data-URL rules with icon fallback on error. |
 | `isDefault` | `boolean` | Default marker and sort-first within the group. |
 | `defaultLocked` | `boolean` | With `isDefault`, renders “Managed by your organization”. |
 | `rowLocked` | `boolean` | Read-only row (no Duplicate/copy action in the picker). |
@@ -98,8 +104,11 @@ applies from your next message`). The pending accessible name is explicit
 and asserted in tests; the product switch strip owns the live-region
 announcement so the trigger never double-announces. `PersonaAvatar` is
 decorative (`aria-hidden`) and renders only validated
-`data:image/(png|jpeg|webp);base64,…` avatar URLs (unsafe schemes fall back to
-icon/letter). `PersonaScopeBadge` renders a scope chip with an optional label.
+`data:image/(png|jpeg|webp);base64,…` or same-origin
+`/api/v1/personas/media/...` avatar URLs (unsafe/remote schemes fall back to
+icon/letter); images load lazily with deterministic icon/initial fallback on
+error, and `avatarAssetId`/`avatarThumbUrl` derive or prefer the asset
+thumbnail. `PersonaScopeBadge` renders a scope chip with an optional label.
 `PersonaPickerScreen` renders the same picker as an inline `role="region"`
 (bubble), with an optional Back control.
 
@@ -208,7 +217,7 @@ const [selectedTags, setSelectedTags] = useState<string[]>([])
 />
 ```
 
-`personas` entries can carry `avatarUrl` and `tags`:
+`personas` entries can carry `avatarUrl`/`avatarAssetId`/`avatarThumbUrl` and `tags`:
 
 ```tsx
 const personas = [
@@ -216,14 +225,24 @@ const personas = [
     id: 'coach',
     name: 'Interview coach',
     scope: 'user',
-    avatarUrl: 'data:image/webp;base64,...',
+    avatarUrl:
+      '/api/v1/personas/media/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/thumb',
     tags: [
       { label: 'Research', icon: '🔎' },
-      { label: 'Care', imageUrl: 'data:image/png;base64,...' },
+      {
+        label: 'Care',
+        imageUrl:
+          '/api/v1/personas/media/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+      },
     ],
   },
 ]
 ```
+
+Map contract `avatar` objects with `personaAvatarFromContract(avatar)` or
+render `avatar.asset_id`/`avatar.url` via `avatarAssetId`/`avatarUrl`; remote
+origins are never requested. Use `personaAvatarToContract` to write the
+canonical `{ data_url }`/`{ asset_id, url }` shape back to the API.
 
 ## accessibility
 

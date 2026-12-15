@@ -43,8 +43,24 @@ pnpm test:visual                          # Playwright screenshots of every Ladl
   one, fails `tests/styles.test.ts` on the minified-CSS assertion through no
   fault of the change. Never overlap `pnpm dev` with `pnpm verify`; run
   `pnpm build` once after killing Ladle before re-verifying.
-- `pnpm test:visual -- --update-snapshots` **doesn't work** — pnpm mangles
-  the flag; use `pnpm exec playwright test --update-snapshots`.
+- **Visual baselines are CI-shot — never run `--update-snapshots` locally or
+  commit local PNGs.** Local Playwright rendering differs from CI
+  (fonts/antialiasing). The `visual` job is authoritative. If a PR adds or
+  changes a Ladle story, the first PR `visual` run is **expected to fail**
+  with `A snapshot doesn't exist ... writing actual` or a pixel diff: fetch
+  the failed run's `visual-diffs` artifact, copy each
+  `test-results/<story-test>/<story-id>-actual.png` into
+  `tests/visual/__screenshots__/gallery.spec.ts/<story-id>.png`, commit those
+  PNGs in the same PR, and push; the `visual` job re-runs green. Example:
+  `gh api repos/neuronection/assistant-ui/actions/runs/<run-id>/artifacts
+  --jq '.artifacts[]|select(.name=="visual-diffs")|.id'` then download/unzip
+  the artifact id. `pnpm exec playwright test --update-snapshots` is for local
+  inspection only and `pnpm test:visual -- --update-snapshots` doesn't work
+  (pnpm mangles the flag). For drift on `main` after a dependency/theme
+  change, dispatch **Actions → CI → Run workflow** on `main`: the
+  `visual-rebaseline` job regenerates baselines and opens a
+  `chore(visual): rebaseline gallery` PR (never dispatch from a feature
+  branch).
 - `dist/styles.css` must ship **without `@layer`s** (TW3 preflight is
   unlayered and would override library utilities) — never remove
   `scripts/unwrap-layers.mjs` from the CSS build.

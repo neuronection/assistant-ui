@@ -19,7 +19,7 @@ import {
   personaActionRules,
   personaIsSelectable,
   personaMatchesTags,
-  safePersonaImageUrl,
+  resolvePersonaAvatarSrc,
   uniquePersonaTags,
 } from '../../lib/persona'
 import { Badge } from '../badge/Badge'
@@ -44,6 +44,8 @@ export interface PersonaItem {
   icon?: LucideIcon
   accent?: PersonaAccent
   avatarUrl?: string
+  avatarAssetId?: string
+  avatarThumbUrl?: string
   tags?: PersonaTag[]
   isDefault?: boolean
   defaultLocked?: boolean
@@ -275,16 +277,19 @@ const accentStyles: Record<PersonaAccent, React.CSSProperties> = {
 export const PersonaAvatar = React.forwardRef<
   HTMLSpanElement,
   {
-    persona: Pick<PersonaItem, 'name' | 'icon' | 'accent' | 'avatarUrl'>
+    persona: Pick<
+      PersonaItem,
+      'name' | 'icon' | 'accent' | 'avatarUrl' | 'avatarAssetId' | 'avatarThumbUrl'
+    >
     size?: 'sm' | 'md'
     className?: string
   }
 >(function PersonaAvatar({ persona, size = 'md', className }, ref) {
   const Icon = persona.icon
-  const [failedUrl, setFailedUrl] = React.useState<string | null>(null)
+  const [failedSrc, setFailedSrc] = React.useState<string | null>(null)
   const letter = (persona.name.trim()[0] ?? '?').toUpperCase()
-  const safeAvatarUrl = safePersonaImageUrl(persona.avatarUrl)
-  const showImage = Boolean(safeAvatarUrl && failedUrl !== persona.avatarUrl)
+  const safeAvatarUrl = resolvePersonaAvatarSrc(persona, { thumb: true })
+  const showImage = Boolean(safeAvatarUrl && failedSrc !== safeAvatarUrl)
   return (
     <span
       ref={ref}
@@ -302,8 +307,11 @@ export const PersonaAvatar = React.forwardRef<
         <img
           src={safeAvatarUrl}
           alt=""
+          loading="lazy"
+          decoding="async"
+          draggable={false}
           className="size-full object-cover"
-          onError={() => setFailedUrl(persona.avatarUrl ?? null)}
+          onError={() => setFailedSrc(safeAvatarUrl ?? null)}
         />
       ) : Icon ? (
         <Icon className={size === 'md' ? 'size-3.5' : 'size-3'} />

@@ -2,11 +2,31 @@ import * as React from 'react'
 import { Plus, Trash2, Upload, UserRound, X, type LucideIcon } from 'lucide-react'
 
 import { findLocaleOption, localeOptions } from '../../lib/languages'
-import { isSafePersonaImageUrl, safePersonaImageUrl, type PersonaTagLike } from '../../lib/persona'
+import {
+  isPersonaMediaAssetId,
+  personaAvatarToContract,
+  personaMediaPath,
+  personaMediaSrc,
+  personaTagImageSrc,
+  safePersonaDataUrl,
+  safePersonaMediaUrl,
+  safePersonaMediaUrlForId,
+  type PersonaMediaAsset,
+  type PersonaMediaValue,
+  type PersonaTagLike,
+} from '../../lib/persona'
 import { cn } from '../../lib/utils'
 import { Button } from '../button/Button'
 import { Combobox, type ComboboxOption } from '../combobox/Combobox'
 import { Input } from '../input/Input'
+import {
+  PersonaImageCropModal,
+  defaultPersonaImageCropLabels,
+  defaultPersonaImageUploadLabels,
+  type PersonaImageCrop,
+  type PersonaImageCropLabels,
+  type PersonaImageUploadLabels,
+} from './PersonaImageCropModal'
 
 export interface PersonaTag extends PersonaTagLike {
   label: string
@@ -43,7 +63,7 @@ export const PERSONA_IMAGE_MAX_SOURCE_BYTES = 5 * 1024 * 1024
 export const PERSONA_IMAGE_MAX_SOURCE_DIMENSION = 4096
 export const PERSONA_IMAGE_MAX_SOURCE_PIXELS = 16_000_000
 
-export type PersonaImageErrorCode = 'unsupported' | 'too-large' | 'decode'
+export type PersonaImageErrorCode = 'unsupported' | 'too-large' | 'decode' | 'upload'
 
 export class PersonaImageError extends Error {
   code: PersonaImageErrorCode
@@ -62,7 +82,27 @@ export interface EncodeImageFileOptions {
   maxSourceBytes?: number
   maxSourceDimension?: number
   maxSourcePixels?: number
+  crop?: PersonaImageCrop
 }
+
+export type PersonaMediaKind = 'avatar' | 'tag'
+
+export interface PersonaUploadContext {
+  kind: PersonaMediaKind
+  maxBytes: number
+  size: number
+  crop?: PersonaImageCrop
+  onProgress: (percent: number | null) => void
+}
+
+export type PersonaUploadResult = string | PersonaMediaAsset
+
+export type PersonaUploadHandler = (
+  file: File,
+  context: PersonaUploadContext,
+) => Promise<PersonaUploadResult>
+
+export type { PersonaImageCrop, PersonaImageCropLabels, PersonaImageUploadLabels }
 
 type PersonaFieldAccent = PersonaAccent
 
@@ -207,6 +247,443 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   })
 }
 
+function clampCropValue(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return min <= 0 && max >= 0 ? 0 : min
+  return Math.min(max, Math.max(min, value))
+}
+
+function normalizeCrop(crop?: PersonaImageCrop): PersonaImageCrop {
+  return {
+    zoom: clampCropValue(crop?.zoom ?? 1, 1, 3),
+    offsetX: clampCropValue(crop?.offsetX ?? 0, -0.5, 0.5),
+    offsetY: clampCropValue(crop?.offsetY ?? 0, -0.5, 0.5),
+  }
+}
+
+function isDefaultCrop(crop?: PersonaImageCrop): boolean {
+  if (!crop) return true
+  const normalized = normalizeCrop(crop)
+  return (
+    normalized.zoom === 1 &&
+    normalized.offsetX === 0 &&
+    normalized.offsetY === 0
+  )
+}
+
+async function cropImageFile(
+  file: File,
+  previewUrl: string,
+  size: number,
+  crop: PersonaImageCrop,
+): Promise<File | null> {
+  try {
+    const image = await loadImage(previewUrl)
+    const width = image.naturalWidth || image.width
+    const height = image.naturalHeight || image.height
+    if (!width || !height) return null
+    const canvas = document.createElement('canvas')
+    canvas.width = size
+    canvas.height = size
+    if (typeof canvas.toBlob !== 'function') return null
+    const context = canvas.getContext('2d')
+    if (!context) return null
+    const normalized = normalizeCrop(crop)
+    const scale = Math.max(size / width, size / height) * normalized.zoom
+    const drawWidth = width * scale
+    const drawHeight = height * scale
+    const dx = -(drawWidth - size) * (0.5 + normalized.offsetX)
+    const dy = -(drawHeight - size) * (0.5 + normalized.offsetY)
+    context.drawImage(image, dx, dy, drawWidth, drawHeight)
+    const blob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob((value) => resolve(value), 'image/webp', 0.9)
+    })
+    if (!blob) return null
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'image'
+    return new File([blob], `${baseName}.webp`, {
+      type: blob.type || 'image/webp',
+    })
+  } catch {
+    return null
+  }
+}
+
+function firstFile(files: ArrayLike<File> | null | undefined): File | null {
+  if (!files) return null
+  for (let index = 0; index < files.length; index += 1) {
+    const file = files[index]
+    if (file) return file
+  }
+  return null
+}
+
+function imageFileFromTransfer(data?: DataTransfer | null): File | null {
+  if (!data) return null
+  const files = data.files ? Array.from(data.files) : []
+  const image = files.find((file) => file.type.startsWith('image/'))
+  return image ?? files[0] ?? null
+}
+
+function imageFileFromClipboard(data?: DataTransfer | null): File | null {
+  if (!data) return null
+  const items = data.items ? Array.from(data.items) : []
+  for (const item of items) {
+    if (item.kind !== 'file') continue
+    if (item.type && !item.type.startsWith('image/')) continue
+    const file = item.getAsFile?.()
+    if (file) return file
+  }
+  const files = data.files ? Array.from(data.files) : []
+  return files.find((file) => file.type.startsWith('image/')) ?? files[0] ?? null
+}
+
+interface PersonaImageAcceptResult {
+  src: string
+  asset: PersonaMediaAsset
+  dataUrl?: string
+}
+
+function acceptDataUrl(encoded: string, maxBytes: number): PersonaImageAcceptResult {
+  const dataUrl = safePersonaDataUrl(encoded)
+  if (!dataUrl) throw new PersonaImageError('decode')
+  if (dataUrlByteLength(dataUrl) > maxBytes) throw new PersonaImageError('too-large')
+  return { src: dataUrl, asset: { data_url: dataUrl }, dataUrl }
+}
+
+function acceptUploadedResult(
+  result: PersonaUploadResult,
+  maxBytes: number,
+): PersonaImageAcceptResult {
+  if (typeof result === 'string') {
+    const dataUrl = safePersonaDataUrl(result)
+    if (dataUrl) return acceptDataUrl(dataUrl, maxBytes)
+    const media = safePersonaMediaUrl(result)
+    if (!media) throw new PersonaImageError('upload')
+    const ref = personaAvatarToContract(media)
+    if (!ref?.asset_id) throw new PersonaImageError('upload')
+    const url = ref.url ?? personaMediaPath(ref.asset_id)
+    if (!url) throw new PersonaImageError('upload')
+    return {
+      src: url,
+      asset: { asset_id: ref.asset_id, url },
+    }
+  }
+  if (!result || typeof result !== 'object') {
+    throw new PersonaImageError('upload')
+  }
+  const raw = result as PersonaMediaAsset
+  const dataUrl = raw.data_url ? safePersonaDataUrl(raw.data_url) : undefined
+  if (raw.data_url && !dataUrl) throw new PersonaImageError('upload')
+  if (dataUrl && dataUrlByteLength(dataUrl) > maxBytes) {
+    throw new PersonaImageError('too-large')
+  }
+  if (raw.asset_id && !isPersonaMediaAssetId(raw.asset_id)) {
+    throw new PersonaImageError('upload')
+  }
+  const urlPath = raw.url ? safePersonaMediaUrl(raw.url) : undefined
+  if (raw.url && !urlPath) throw new PersonaImageError('upload')
+  const thumbPath = raw.thumb_url ? safePersonaMediaUrl(raw.thumb_url) : undefined
+  if (raw.thumb_url && !thumbPath) throw new PersonaImageError('upload')
+  let assetId = isPersonaMediaAssetId(raw.asset_id)
+    ? raw.asset_id!.trim()
+    : undefined
+  if (!assetId && urlPath) {
+    assetId = personaAvatarToContract(urlPath)?.asset_id
+  }
+  if (!assetId && thumbPath) {
+    assetId = personaAvatarToContract(thumbPath)?.asset_id
+  }
+  if (assetId) {
+    const url = safePersonaMediaUrlForId(urlPath ?? thumbPath, assetId)
+    const resolvedUrl = url ?? personaMediaPath(assetId)
+    if (!resolvedUrl) throw new PersonaImageError('upload')
+    const asset: PersonaMediaAsset = {
+      asset_id: assetId,
+      url: resolvedUrl,
+    }
+    if (thumbPath) {
+      const thumb = safePersonaMediaUrlForId(thumbPath, assetId)
+      if (thumb) asset.thumb_url = thumb
+    }
+    if (dataUrl) asset.data_url = dataUrl
+    return { src: resolvedUrl, asset, dataUrl }
+  }
+  if (dataUrl) return acceptDataUrl(dataUrl, maxBytes)
+  throw new PersonaImageError('upload')
+}
+
+function acceptEncodedResult(
+  encoded: string,
+  maxBytes: number,
+): PersonaImageAcceptResult {
+  const dataUrl = safePersonaDataUrl(encoded)
+  if (dataUrl) return acceptDataUrl(dataUrl, maxBytes)
+  const media = safePersonaMediaUrl(encoded)
+  if (media) return acceptUploadedResult(media, maxBytes)
+  throw new PersonaImageError('decode')
+}
+
+function imageErrorLabel(
+  caught: unknown,
+  labels: {
+    errorUnsupportedType: string
+    errorTooLarge: string
+    errorReadFailed: string
+    errorUploadFailed: string
+  },
+): string {
+  if (caught instanceof PersonaImageError) {
+    if (caught.code === 'unsupported') return labels.errorUnsupportedType
+    if (caught.code === 'too-large') return labels.errorTooLarge
+    if (caught.code === 'upload') return labels.errorUploadFailed
+  }
+  return labels.errorReadFailed
+}
+
+interface PersonaImageFieldHookLabels
+  extends PersonaImageCropLabels,
+    PersonaImageUploadLabels {
+  errorUnsupportedType: string
+  errorTooLarge: string
+  errorReadFailed: string
+}
+
+interface UsePersonaImageFieldOptions {
+  kind: PersonaMediaKind
+  size: number
+  maxBytes: number
+  labels: PersonaImageFieldHookLabels
+  defaultEncode: (file: File, crop?: PersonaImageCrop) => Promise<string>
+  encodeImageFile?: (file: File, crop?: PersonaImageCrop) => Promise<string>
+  onUpload?: PersonaUploadHandler
+  fallbackToEncode?: boolean
+  cropPreview?: boolean
+  disabled?: boolean
+  onAccept: (result: PersonaImageAcceptResult) => void
+}
+
+function usePersonaImageField({
+  kind,
+  size,
+  maxBytes,
+  labels,
+  defaultEncode,
+  encodeImageFile: encodeProp,
+  onUpload,
+  fallbackToEncode = true,
+  cropPreview = true,
+  disabled = false,
+  onAccept,
+}: UsePersonaImageFieldOptions) {
+  const [error, setError] = React.useState<string | null>(null)
+  const [busy, setBusy] = React.useState(false)
+  const [progress, setProgress] = React.useState<number | null>(null)
+  const [dragging, setDragging] = React.useState(false)
+  const [cropState, setCropState] = React.useState<{
+    file: File
+    preview: string
+  } | null>(null)
+  const busyRef = React.useRef(false)
+
+  React.useEffect(() => {
+    if (!disabled) return
+    setCropState(null)
+    setDragging(false)
+  }, [disabled])
+
+  const active = !disabled && !busy && !cropState
+
+  const runEncode = async (file: File, crop?: PersonaImageCrop) => {
+    const encoder = encodeProp ?? defaultEncode
+    if (crop && !isDefaultCrop(crop)) return encoder(file, crop)
+    return encoder(file)
+  }
+
+  const processFile = async (file: File, crop?: PersonaImageCrop) => {
+    if (busyRef.current) return
+    busyRef.current = true
+    setBusy(true)
+    setProgress(null)
+    setError(null)
+    try {
+      let result: PersonaImageAcceptResult
+      if (onUpload) {
+        try {
+          const normalizedCrop = crop ? normalizeCrop(crop) : undefined
+          let uploadFile = file
+          if (normalizedCrop && !isDefaultCrop(normalizedCrop)) {
+            const preview =
+              cropState?.preview ?? (await readFileAsDataUrl(file).catch(() => ''))
+            const cropped = preview
+              ? await cropImageFile(file, preview, size, normalizedCrop).catch(
+                  () => null,
+                )
+              : null
+            if (cropped) uploadFile = cropped
+          }
+          const uploaded = await onUpload(uploadFile, {
+            kind,
+            maxBytes,
+            size: file.size,
+            crop: normalizedCrop,
+            onProgress: (value) => {
+              if (value === null || !Number.isFinite(value)) {
+                setProgress(null)
+                return
+              }
+              setProgress(Math.max(0, Math.min(100, Math.round(value))))
+            },
+          })
+          result = acceptUploadedResult(uploaded, maxBytes)
+        } catch (caught) {
+          if (caught instanceof PersonaImageError && caught.code !== 'upload') {
+            throw caught
+          }
+          if (!fallbackToEncode) throw new PersonaImageError('upload')
+          try {
+            const encoded = await runEncode(file, crop)
+            result = acceptEncodedResult(encoded, maxBytes)
+          } catch (fallbackError) {
+            if (
+              fallbackError instanceof PersonaImageError &&
+              (fallbackError.code === 'unsupported' ||
+                fallbackError.code === 'too-large' ||
+                fallbackError.code === 'decode')
+            ) {
+              throw fallbackError
+            }
+            throw new PersonaImageError('upload')
+          }
+        }
+      } else {
+        const encoded = await runEncode(file, crop)
+        result = acceptEncodedResult(encoded, maxBytes)
+      }
+      onAccept(result)
+    } catch (caught) {
+      setError(imageErrorLabel(caught, labels))
+    } finally {
+      busyRef.current = false
+      setBusy(false)
+      setProgress(null)
+    }
+  }
+
+  const startFile = async (file: File) => {
+    if (disabled || busyRef.current || cropState) return
+    setError(null)
+    if (!isPersonaImageType(file.type)) {
+      setError(labels.errorUnsupportedType)
+      return
+    }
+    if (file.size > PERSONA_IMAGE_MAX_SOURCE_BYTES) {
+      setError(labels.errorTooLarge)
+      return
+    }
+    const header = await readImageHeader(file)
+    if (header) {
+      if (header.animated) {
+        setError(labels.errorUnsupportedType)
+        return
+      }
+      if (
+        !header.width ||
+        !header.height ||
+        header.width > PERSONA_IMAGE_MAX_SOURCE_DIMENSION ||
+        header.height > PERSONA_IMAGE_MAX_SOURCE_DIMENSION ||
+        header.width * header.height > PERSONA_IMAGE_MAX_SOURCE_PIXELS
+      ) {
+        setError(labels.errorTooLarge)
+        return
+      }
+    }
+    let preview: string
+    try {
+      preview = await readFileAsDataUrl(file)
+    } catch {
+      setError(labels.errorReadFailed)
+      return
+    }
+    if (cropPreview) {
+      setCropState({ file, preview })
+      return
+    }
+    await processFile(file, undefined)
+  }
+
+  const handleFileInput = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = firstFile(event.target.files)
+    event.target.value = ''
+    if (!file) return
+    void startFile(file)
+  }
+
+  const handleDragOver = (event: React.DragEvent<HTMLElement>) => {
+    if (!active) return
+    event.preventDefault()
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+    setDragging(true)
+  }
+
+  const handleDragLeave = () => {
+    setDragging(false)
+  }
+
+  const handleDrop = (event: React.DragEvent<HTMLElement>) => {
+    event.preventDefault()
+    setDragging(false)
+    if (!active) return
+    const file = imageFileFromTransfer(event.dataTransfer)
+    if (file) void startFile(file)
+  }
+
+  const handlePaste = (event: React.ClipboardEvent<HTMLElement>) => {
+    if (!active) return
+    const file = imageFileFromClipboard(event.clipboardData)
+    if (!file) return
+    event.preventDefault()
+    void startFile(file)
+  }
+
+  const applyCrop = (crop: PersonaImageCrop) => {
+    const pending = cropState
+    if (!pending) return
+    setCropState(null)
+    setError(null)
+    void processFile(pending.file, crop)
+  }
+
+  const cancelCrop = () => {
+    setCropState(null)
+  }
+
+  return {
+    busy,
+    progress,
+    error,
+    dragging,
+    cropState,
+    active,
+    startFile,
+    handleFileInput,
+    handleDragOver,
+    handleDragLeave,
+    handleDrop,
+    handlePaste,
+    applyCrop,
+    cancelCrop,
+    clearError: () => setError(null),
+    cropModal: (
+      <PersonaImageCropModal
+        open={Boolean(cropState)}
+        src={cropState?.preview ?? ''}
+        labels={labels}
+        onCancel={cancelCrop}
+        onApply={applyCrop}
+      />
+    ),
+  }
+}
+
 export async function encodeImageFile(
   file: File,
   options: EncodeImageFileOptions,
@@ -247,11 +724,16 @@ export async function encodeImageFile(
   canvas.height = options.size
   const context = canvas.getContext('2d')
   if (!context) throw new PersonaImageError('decode')
-  const scale = Math.max(options.size / width, options.size / height)
+  const zoom = clampCropValue(options.crop?.zoom ?? 1, 1, 3)
+  const offsetX = clampCropValue(options.crop?.offsetX ?? 0, -0.5, 0.5)
+  const offsetY = clampCropValue(options.crop?.offsetY ?? 0, -0.5, 0.5)
+  const scale = Math.max(options.size / width, options.size / height) * zoom
   const drawWidth = width * scale
   const drawHeight = height * scale
-  const dx = (options.size - drawWidth) / 2
-  const dy = (options.size - drawHeight) / 2
+  const rawDx = -(drawWidth - options.size) * (0.5 + offsetX)
+  const rawDy = -(drawHeight - options.size) * (0.5 + offsetY)
+  const dx = rawDx === 0 ? 0 : rawDx
+  const dy = rawDy === 0 ? 0 : rawDy
   context.drawImage(image, dx, dy, drawWidth, drawHeight)
   const quality = options.quality ?? 0.9
   const webp = canvas.toDataURL('image/webp', quality)
@@ -315,7 +797,9 @@ export interface PersonaTagChipProps
 
 export const PersonaTagChip = React.forwardRef<HTMLSpanElement, PersonaTagChipProps>(
   function PersonaTagChip({ tag, size = 'sm', className, ...props }, ref) {
-    const safeImageUrl = safePersonaImageUrl(tag.imageUrl)
+    const [failedSrc, setFailedSrc] = React.useState<string | null>(null)
+    const safeImageUrl = personaTagImageSrc(tag, { thumb: true })
+    const showImage = Boolean(safeImageUrl && failedSrc !== safeImageUrl)
     return (
       <span
         ref={ref}
@@ -328,12 +812,16 @@ export const PersonaTagChip = React.forwardRef<HTMLSpanElement, PersonaTagChipPr
         )}
         {...props}
       >
-        {safeImageUrl ? (
+        {showImage ? (
           <img
             src={safeImageUrl}
             alt=""
             aria-hidden="true"
+            loading="lazy"
+            decoding="async"
+            draggable={false}
             className="size-3 shrink-0 rounded-[3px] object-cover"
+            onError={() => setFailedSrc(safeImageUrl ?? null)}
           />
         ) : tag.icon ? (
           <span
@@ -349,7 +837,9 @@ export const PersonaTagChip = React.forwardRef<HTMLSpanElement, PersonaTagChipPr
   },
 )
 
-export interface PersonaAvatarPickerLabels {
+export interface PersonaAvatarPickerLabels
+  extends PersonaImageCropLabels,
+    PersonaImageUploadLabels {
   label: string
   upload: string
   remove: string
@@ -360,6 +850,8 @@ export interface PersonaAvatarPickerLabels {
 }
 
 const defaultAvatarPickerLabels: PersonaAvatarPickerLabels = {
+  ...defaultPersonaImageCropLabels,
+  ...defaultPersonaImageUploadLabels,
   label: 'Avatar',
   upload: 'Upload image',
   remove: 'Remove',
@@ -369,22 +861,30 @@ const defaultAvatarPickerLabels: PersonaAvatarPickerLabels = {
   errorReadFailed: 'Could not read that image.',
 }
 
-const defaultAvatarEncode = (file: File) =>
+const defaultAvatarEncode = (file: File, crop?: PersonaImageCrop) =>
   encodeImageFile(file, {
     size: PERSONA_AVATAR_SIZE,
     maxBytes: PERSONA_AVATAR_MAX_BYTES,
+    crop,
   })
 
 export interface PersonaAvatarPickerProps
   extends Omit<React.ComponentProps<'div'>, 'onChange' | 'children'> {
-  value: string | null
+  value: PersonaMediaValue
+  assetId?: string | null
+  thumbUrl?: string | null
   icon?: LucideIcon
   name?: string
   accent?: PersonaFieldAccent
   onChange: (dataUrl: string | null) => void
+  onChangeAsset?: (asset: PersonaMediaAsset | null) => void
+  onUpload?: PersonaUploadHandler
+  fallbackToEncode?: boolean
+  cropPreview?: boolean
+  capture?: boolean | 'user' | 'environment'
   labels?: Partial<PersonaAvatarPickerLabels>
   disabled?: boolean
-  encodeImageFile?: (file: File) => Promise<string>
+  encodeImageFile?: (file: File, crop?: PersonaImageCrop) => Promise<string>
 }
 
 export const PersonaAvatarPicker = React.forwardRef<
@@ -393,10 +893,17 @@ export const PersonaAvatarPicker = React.forwardRef<
 >(function PersonaAvatarPicker(
   {
     value,
+    assetId,
+    thumbUrl,
     icon: Icon,
     name,
     accent = 'neutral',
     onChange,
+    onChangeAsset,
+    onUpload,
+    fallbackToEncode = true,
+    cropPreview = true,
+    capture,
     labels: labelsProp,
     disabled = false,
     encodeImageFile: encodeProp,
@@ -412,55 +919,57 @@ export const PersonaAvatarPicker = React.forwardRef<
   const uid = React.useId()
   const labelId = `${uid}-label`
   const inputRef = React.useRef<HTMLInputElement>(null)
-  const [error, setError] = React.useState<string | null>(null)
-  const [busy, setBusy] = React.useState(false)
-  const [failedValue, setFailedValue] = React.useState<string | null>(null)
+  const [failedSrc, setFailedSrc] = React.useState<string | null>(null)
 
-  const safeValue = safePersonaImageUrl(value)
+  const safeValue =
+    personaMediaSrc(value) ??
+    personaMediaSrc(
+      assetId || thumbUrl
+        ? {
+            asset_id: assetId ?? undefined,
+            thumb_url: thumbUrl ?? undefined,
+          }
+        : null,
+    )
+  const hasValue = Boolean(value || assetId || thumbUrl)
   const initial = (name ?? '').trim().slice(0, 1).toUpperCase()
-  const showImage = Boolean(safeValue && failedValue !== value)
+  const showImage = Boolean(safeValue && failedSrc !== safeValue)
 
-  const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
-    setError(null)
-    if (!isPersonaImageType(file.type)) {
-      setError(labels.errorUnsupportedType)
-      return
-    }
-    setBusy(true)
-    try {
-      const encoded = await (encodeProp ?? defaultAvatarEncode)(file)
-      if (!isSafePersonaImageUrl(encoded)) {
-        setError(labels.errorReadFailed)
-        return
-      }
-      if (dataUrlByteLength(encoded) > PERSONA_AVATAR_MAX_BYTES) {
-        setError(labels.errorTooLarge)
-        return
-      }
-      onChange(encoded)
-    } catch (caught) {
-      if (caught instanceof PersonaImageError && caught.code === 'unsupported') {
-        setError(labels.errorUnsupportedType)
-      } else if (caught instanceof PersonaImageError && caught.code === 'too-large') {
-        setError(labels.errorTooLarge)
-      } else {
-        setError(labels.errorReadFailed)
-      }
-    } finally {
-      setBusy(false)
-    }
-  }
+  const imageField = usePersonaImageField({
+    kind: 'avatar',
+    size: PERSONA_AVATAR_SIZE,
+    maxBytes: PERSONA_AVATAR_MAX_BYTES,
+    labels,
+    defaultEncode: defaultAvatarEncode,
+    encodeImageFile: encodeProp,
+    onUpload,
+    fallbackToEncode,
+    cropPreview,
+    disabled,
+    onAccept: (result) => {
+      setFailedSrc(null)
+      onChange(result.src)
+      onChangeAsset?.(result.asset)
+    },
+  })
 
   return (
     <div
       ref={ref}
       data-as="persona-avatar-picker"
+      data-dragging={imageField.dragging || undefined}
       role="group"
       aria-labelledby={labelId}
-      className={cn('flex flex-col gap-2', className)}
+      className={cn(
+        'flex flex-col gap-2 rounded-[var(--as-radius-sm)] transition-colors focus-within:outline-none motion-reduce:transition-none',
+        imageField.dragging &&
+          'bg-[color-mix(in_srgb,var(--as-primary)_8%,transparent)] outline-2 outline-dashed outline-[var(--as-primary)]',
+        className,
+      )}
+      onDragOver={imageField.handleDragOver}
+      onDragLeave={imageField.handleDragLeave}
+      onDrop={imageField.handleDrop}
+      onPaste={imageField.handlePaste}
       {...props}
     >
       <span id={labelId} className="text-sm font-medium text-[var(--as-fg)]">
@@ -477,8 +986,11 @@ export const PersonaAvatarPicker = React.forwardRef<
             <img
               src={safeValue ?? ''}
               alt=""
+              loading="lazy"
+              decoding="async"
+              draggable={false}
               className="size-full object-cover"
-              onError={() => setFailedValue(value)}
+              onError={() => setFailedSrc(safeValue ?? null)}
             />
           ) : Icon ? (
             <Icon className="size-6" />
@@ -494,32 +1006,37 @@ export const PersonaAvatarPicker = React.forwardRef<
               ref={inputRef}
               type="file"
               accept="image/png,image/jpeg,image/webp"
+              capture={capture}
               className="hidden"
               aria-hidden="true"
               tabIndex={-1}
-              disabled={disabled}
-              onChange={handleFile}
+              disabled={disabled || imageField.busy}
+              onChange={imageField.handleFileInput}
             />
             <Button
               type="button"
               variant="outline"
               size="sm"
-              disabled={disabled}
-              loading={busy}
+              className="max-sm:min-h-11"
+              disabled={disabled || imageField.busy}
+              loading={imageField.busy}
               onClick={() => inputRef.current?.click()}
             >
               <Upload aria-hidden="true" />
               {labels.upload}
             </Button>
-            {value ? (
+            {hasValue ? (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                disabled={disabled || busy}
+                className="max-sm:min-h-11"
+                disabled={disabled || imageField.busy}
                 onClick={() => {
-                  setError(null)
+                  imageField.clearError()
+                  setFailedSrc(null)
                   onChange(null)
+                  onChangeAsset?.(null)
                 }}
               >
                 <X aria-hidden="true" />
@@ -530,18 +1047,37 @@ export const PersonaAvatarPicker = React.forwardRef<
           {labels.hint ? (
             <p className="text-xs text-[var(--as-muted-fg)]">{labels.hint}</p>
           ) : null}
+          {imageField.busy ? (
+            <p
+              role="status"
+              aria-live="polite"
+              className="text-xs text-[var(--as-muted-fg)]"
+            >
+              {imageField.progress === null
+                ? labels.uploading
+                : labels.uploadProgress(imageField.progress)}
+            </p>
+          ) : null}
+          {imageField.dragging ? (
+            <p role="status" className="sr-only">
+              {labels.dropActive}
+            </p>
+          ) : null}
         </div>
       </div>
-      {error ? (
+      {imageField.error ? (
         <p role="alert" className="text-xs font-medium text-[var(--as-danger)]">
-          {error}
+          {imageField.error}
         </p>
       ) : null}
+      {imageField.cropModal}
     </div>
   )
 })
 
-export interface PersonaTagEditorLabels {
+export interface PersonaTagEditorLabels
+  extends PersonaImageCropLabels,
+    PersonaImageUploadLabels {
   label: string
   hint: (maxTags: number) => string
   addTag: string
@@ -565,6 +1101,8 @@ export interface PersonaTagEditorLabels {
 }
 
 const defaultTagEditorLabels: PersonaTagEditorLabels = {
+  ...defaultPersonaImageCropLabels,
+  ...defaultPersonaImageUploadLabels,
   label: 'Tags',
   hint: (maxTags) => `Up to ${maxTags} tags. Labels are 1–32 characters.`,
   addTag: 'Add tag',
@@ -593,6 +1131,9 @@ interface TagDraft {
   label: string
   icon: string
   imageUrl?: string
+  assetId?: string
+  url?: string
+  thumbUrl?: string
 }
 
 interface TagDraftErrors {
@@ -606,6 +1147,9 @@ function toDraft(tag: PersonaTag, key: string): TagDraft {
     label: tag.label,
     icon: tag.icon ?? '',
     imageUrl: tag.imageUrl,
+    assetId: tag.assetId,
+    url: tag.url,
+    thumbUrl: tag.thumbUrl,
   }
 }
 
@@ -614,6 +1158,9 @@ function toValueTag(draft: TagDraft): PersonaTag {
   const icon = draft.icon.trim()
   if (icon) value.icon = icon
   if (draft.imageUrl) value.imageUrl = draft.imageUrl
+  if (draft.assetId) value.assetId = draft.assetId
+  if (draft.url) value.url = draft.url
+  if (draft.thumbUrl) value.thumbUrl = draft.thumbUrl
   return value
 }
 
@@ -624,6 +1171,9 @@ function serializeTags(tags: PersonaTag[]): string {
       const icon = (tag.icon ?? '').trim()
       if (icon) value.icon = icon
       if (tag.imageUrl) value.imageUrl = tag.imageUrl
+      if (tag.assetId) value.assetId = tag.assetId
+      if (tag.url) value.url = tag.url
+      if (tag.thumbUrl) value.thumbUrl = tag.thumbUrl
       return value
     }),
   )
@@ -659,10 +1209,11 @@ function validateTagDrafts(
   return { errors, valid, overMax: drafts.length > maxTags }
 }
 
-const defaultTagLogoEncode = (file: File) =>
+const defaultTagLogoEncode = (file: File, crop?: PersonaImageCrop) =>
   encodeImageFile(file, {
     size: PERSONA_TAG_IMAGE_SIZE,
     maxBytes: PERSONA_TAG_IMAGE_MAX_BYTES,
+    crop,
   })
 
 interface PersonaTagRowProps {
@@ -671,7 +1222,11 @@ interface PersonaTagRowProps {
   labels: PersonaTagEditorLabels
   errors?: TagDraftErrors
   disabled: boolean
-  encodeImageFile?: (file: File) => Promise<string>
+  encodeImageFile?: (file: File, crop?: PersonaImageCrop) => Promise<string>
+  onUpload?: PersonaUploadHandler
+  fallbackToEncode?: boolean
+  cropPreview?: boolean
+  capture?: boolean | 'user' | 'environment'
   onPatch: (patch: Partial<TagDraft>) => void
   onRemove: () => void
 }
@@ -683,62 +1238,84 @@ function PersonaTagRow({
   errors,
   disabled,
   encodeImageFile: encodeProp,
+  onUpload,
+  fallbackToEncode = true,
+  cropPreview = true,
+  capture,
   onPatch,
   onRemove,
 }: PersonaTagRowProps) {
   const fileRef = React.useRef<HTMLInputElement>(null)
-  const [busy, setBusy] = React.useState(false)
-  const [logoError, setLogoError] = React.useState<string | null>(null)
+  const [failedLogoSrc, setFailedLogoSrc] = React.useState<string | null>(null)
   const trimmedLabel = draft.label.trim()
   const trimmedIcon = draft.icon.trim()
   const preview: PersonaTag = {
     label: trimmedLabel || labels.labelField,
     icon: trimmedIcon || undefined,
     imageUrl: draft.imageUrl,
+    assetId: draft.assetId,
+    url: draft.url,
+    thumbUrl: draft.thumbUrl,
   }
+  const hasLogo = Boolean(
+    draft.imageUrl || draft.assetId || draft.url || draft.thumbUrl,
+  )
+  const logoSrc = personaTagImageSrc(draft, { thumb: true })
+  const showLogoImage = Boolean(logoSrc && failedLogoSrc !== logoSrc)
 
-  const handleLogoFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
-    setLogoError(null)
-    if (!isPersonaImageType(file.type)) {
-      setLogoError(labels.errorLogoUnsupportedType)
-      return
-    }
-    setBusy(true)
-    try {
-      const encoded = await (encodeProp ?? defaultTagLogoEncode)(file)
-      if (!isSafePersonaImageUrl(encoded)) {
-        setLogoError(labels.errorLogoReadFailed)
-        return
-      }
-      if (dataUrlByteLength(encoded) > PERSONA_TAG_IMAGE_MAX_BYTES) {
-        setLogoError(labels.errorLogoTooLarge)
-        return
-      }
-      onPatch({ imageUrl: encoded })
-    } catch (caught) {
-      if (caught instanceof PersonaImageError && caught.code === 'unsupported') {
-        setLogoError(labels.errorLogoUnsupportedType)
-      } else if (caught instanceof PersonaImageError && caught.code === 'too-large') {
-        setLogoError(labels.errorLogoTooLarge)
+  const imageField = usePersonaImageField({
+    kind: 'tag',
+    size: PERSONA_TAG_IMAGE_SIZE,
+    maxBytes: PERSONA_TAG_IMAGE_MAX_BYTES,
+    labels: {
+      ...labels,
+      errorUnsupportedType: labels.errorLogoUnsupportedType,
+      errorTooLarge: labels.errorLogoTooLarge,
+      errorReadFailed: labels.errorLogoReadFailed,
+    },
+    defaultEncode: defaultTagLogoEncode,
+    encodeImageFile: encodeProp,
+    onUpload,
+    fallbackToEncode,
+    cropPreview,
+    disabled,
+    onAccept: (result) => {
+      setFailedLogoSrc(null)
+      if (result.asset.asset_id) {
+        onPatch({
+          imageUrl: result.src,
+          assetId: result.asset.asset_id,
+          url: result.asset.url,
+          thumbUrl: result.asset.thumb_url,
+        })
       } else {
-        setLogoError(labels.errorLogoReadFailed)
+        onPatch({
+          imageUrl: result.src,
+          assetId: undefined,
+          url: undefined,
+          thumbUrl: undefined,
+        })
       }
-    } finally {
-      setBusy(false)
-    }
-  }
+    },
+  })
 
   return (
     <li
       data-as="persona-tag-row"
-      className="rounded-[var(--as-radius-sm)] border border-[var(--as-border)] p-2"
+      data-dragging={imageField.dragging || undefined}
+      className={cn(
+        'rounded-[var(--as-radius-sm)] border border-[var(--as-border)] p-2 transition-colors motion-reduce:transition-none',
+        imageField.dragging &&
+          'border-[var(--as-primary)] bg-[color-mix(in_srgb,var(--as-primary)_8%,transparent)]',
+      )}
+      onDragOver={imageField.handleDragOver}
+      onDragLeave={imageField.handleDragLeave}
+      onDrop={imageField.handleDrop}
+      onPaste={imageField.handlePaste}
     >
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1 space-y-2">
-          {trimmedLabel || trimmedIcon || draft.imageUrl ? (
+          {trimmedLabel || trimmedIcon || hasLogo ? (
             <PersonaTagChip tag={preview} />
           ) : null}
           <div className="grid gap-2 sm:grid-cols-2">
@@ -765,43 +1342,56 @@ function PersonaTagRow({
               ref={fileRef}
               type="file"
               accept="image/png,image/jpeg,image/webp"
+              capture={capture}
               className="hidden"
               aria-hidden="true"
               tabIndex={-1}
-              disabled={disabled || busy}
-              onChange={handleLogoFile}
+              disabled={disabled || imageField.busy}
+              onChange={imageField.handleFileInput}
             />
             <Button
               type="button"
               size="sm"
               variant="outline"
-              disabled={disabled}
-              loading={busy}
+              className="max-sm:min-h-11"
+              disabled={disabled || imageField.busy}
+              loading={imageField.busy}
               onClick={() => fileRef.current?.click()}
             >
               <Upload aria-hidden="true" />
               {labels.uploadLogo}
             </Button>
-            {draft.imageUrl ? (
+            {hasLogo ? (
               <span className="inline-flex items-center gap-1">
-                {safePersonaImageUrl(draft.imageUrl) ? (
+                {showLogoImage ? (
                   <img
-                    src={safePersonaImageUrl(draft.imageUrl)}
+                    src={logoSrc}
                     alt=""
                     aria-hidden="true"
+                    loading="lazy"
+                    decoding="async"
+                    draggable={false}
                     className="size-6 rounded-[var(--as-radius-sm)] border border-[var(--as-border)] object-cover"
+                    onError={() => setFailedLogoSrc(logoSrc ?? null)}
                   />
                 ) : null}
                 <Button
                   type="button"
                   size="sm"
                   variant="ghost"
-                  disabled={disabled || busy}
+                  className="max-sm:min-h-11 max-sm:min-w-11"
+                  disabled={disabled || imageField.busy}
                   aria-label={labels.removeLogo(trimmedLabel)}
                   title={labels.removeLogo(trimmedLabel)}
                   onClick={() => {
-                    setLogoError(null)
-                    onPatch({ imageUrl: undefined })
+                    imageField.clearError()
+                    setFailedLogoSrc(null)
+                    onPatch({
+                      imageUrl: undefined,
+                      assetId: undefined,
+                      url: undefined,
+                      thumbUrl: undefined,
+                    })
                   }}
                 >
                   <X aria-hidden="true" />
@@ -809,17 +1399,34 @@ function PersonaTagRow({
               </span>
             ) : null}
           </div>
-          {logoError ? (
-            <p role="alert" className="text-xs font-medium text-[var(--as-danger)]">
-              {logoError}
+          {imageField.busy ? (
+            <p
+              role="status"
+              aria-live="polite"
+              className="text-xs text-[var(--as-muted-fg)]"
+            >
+              {imageField.progress === null
+                ? labels.uploading
+                : labels.uploadProgress(imageField.progress)}
             </p>
           ) : null}
+          {imageField.dragging ? (
+            <p role="status" className="sr-only">
+              {labels.dropActive}
+            </p>
+          ) : null}
+          {imageField.error ? (
+            <p role="alert" className="text-xs font-medium text-[var(--as-danger)]">
+              {imageField.error}
+            </p>
+          ) : null}
+          {imageField.cropModal}
         </div>
         <Button
           type="button"
           size="icon"
           variant="ghost"
-          className="size-8 shrink-0 rounded-[var(--as-radius-sm)]"
+          className="size-8 shrink-0 rounded-[var(--as-radius-sm)] max-sm:size-11"
           disabled={disabled}
           aria-label={labels.removeTag({ label: trimmedLabel })}
           title={labels.removeTag({ label: trimmedLabel })}
@@ -839,7 +1446,11 @@ export interface PersonaTagEditorProps
   maxTags?: number
   labels?: Partial<PersonaTagEditorLabels>
   disabled?: boolean
-  encodeImageFile?: (file: File) => Promise<string>
+  encodeImageFile?: (file: File, crop?: PersonaImageCrop) => Promise<string>
+  onUpload?: PersonaUploadHandler
+  fallbackToEncode?: boolean
+  cropPreview?: boolean
+  capture?: boolean | 'user' | 'environment'
 }
 
 export const PersonaTagEditor = React.forwardRef<HTMLDivElement, PersonaTagEditorProps>(
@@ -851,6 +1462,10 @@ export const PersonaTagEditor = React.forwardRef<HTMLDivElement, PersonaTagEdito
       labels: labelsProp,
       disabled = false,
       encodeImageFile: encodeProp,
+      onUpload,
+      fallbackToEncode = true,
+      cropPreview = true,
+      capture,
       className,
       ...props
     },
@@ -953,6 +1568,10 @@ export const PersonaTagEditor = React.forwardRef<HTMLDivElement, PersonaTagEdito
                 errors={validation.errors[draft.key]}
                 disabled={disabled}
                 encodeImageFile={encodeProp}
+                onUpload={onUpload}
+                fallbackToEncode={fallbackToEncode}
+                cropPreview={cropPreview}
+                capture={capture}
                 onPatch={(patch) => patchDraft(draft.key, patch)}
                 onRemove={() => removeDraft(draft.key)}
               />
