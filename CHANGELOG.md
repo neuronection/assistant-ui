@@ -31,22 +31,14 @@
 
 ### Patch Changes
 
-- Persona media upload and asset rendering:
-  - `PersonaAvatarPicker` / `PersonaTagEditor` accept an optional async
-    `onUpload` handler returning a data URL or `{ asset_id, url, thumb_url?, data_url? }`,
-    show `aria-busy` + live upload progress, surface typed inline errors
-    (including upload failure), fall back to local encoding on upload failure,
-    support drag/drop, paste, keyboard-accessible square crop/zoom preview,
-    optional `capture`, asset references (`PersonaMediaValue`, `assetId`,
-    `thumbUrl`, `onChangeAsset`) and same-origin media URL validation/contract
-    mapping helpers.
-  - `PersonaSwitcher` / `PersonaCardGrid` / `PersonaTagChip` render validated
-    relative/same-origin asset URLs lazily with deterministic icon/initial
-    fallback on error, reject remote origins, and accept avatar/tag asset
-    references (`avatarAssetId`, `avatarThumbUrl`, `assetId`, `url`,
-    `thumbUrl`).
-  - Updated docs, README, accessibility notes, Ladle stories
-    (`persona-fields--asset-values`, `persona-fields--upload-flow`) and tests.
+- Persona media URLs: accept desktop's safe local
+  `persona-media://asset/<sha256>(/thumb)?` protocol alongside validated data
+  and same-origin media URLs in `isSafePersonaMediaUrl`/`safePersonaMediaUrl`,
+  `safePersonaImageUrl`, `personaMediaSrc` and avatar/tag rendering, preserving
+  the normalized scheme URL for `<img src>`. Remote http(s), credentials,
+  ports, query/fragment, path traversal, invalid hashes, other hosts and other
+  schemes remain rejected. Existing 0.99.3 upload/picker/asset behavior is
+  unchanged. Slated for the 0.99.4 patch release.
 
 ## 0.99.2
 
