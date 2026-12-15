@@ -58,18 +58,23 @@ Then wire it up:
   **CI-shot**: local `--update-snapshots` output may differ from CI
   rendering (font/antialiasing). Baselines come from the `visual` job —
   zero local baselines are committed, ever (the `tests/visual/__screenshots__`
-  dir is CI-authoritative). If the CI `visual` job fails on stories your
-  PR didn't intentionally change — or after merging an intentional
-  visual change — trigger **Actions → CI → Run workflow** (branch
-  `main`): the run re-executes `visual` and, **only when it fails**, the
-  sequenced `visual-rebaseline` job checks out `main`, regenerates the
+  dir is CI-authoritative). For a new/changed story in a feature PR, expect
+  the PR `visual` job to fail on the missing/diff snapshot: download that
+  run's `visual-diffs` artifact, copy
+  `test-results/.../<story-id>-actual.png` to
+  `tests/visual/__screenshots__/gallery.spec.ts/<story-id>.png`, commit those
+  PNGs in the PR, and push so `visual` re-runs green. For drift or merged
+  intentional visual changes on `main`, trigger **Actions → CI → Run workflow**
+  (branch `main`): the run re-executes `visual` and, **only when it fails**,
+  the sequenced `visual-rebaseline` job checks out `main`, regenerates the
   baselines on the CI runner, opens a `chore(visual): rebaseline gallery` PR
   that contains **only** `tests/visual/__screenshots__`, and pushes it as the
-  release GitHub App so its own checks report and count. Merge it once the required checks
-  pass. The job refuses to run off `main` — a feature-branch dispatch would
-  produce a "baselines PR" carrying feature work. If the dispatched run's
-  `visual` job passed instead, the baselines were still canonical — nothing to
-  do. Never fix CI visual failures by hand-committing locally-shot baselines.
+  release GitHub App so its own checks report and count. Merge it once the
+  required checks pass. The job refuses to run off `main` — a feature-branch
+  dispatch would produce a "baselines PR" carrying feature work. If the
+  dispatched run's `visual` job passed instead, the baselines were still
+  canonical — nothing to do. Never fix CI visual failures by hand-committing
+  locally-shot baselines.
 - **Docs page** (`docs/components/<name>.md`): purpose, import line, props
   table (derive it from the component's Props interface — never invent),
   controlled contract, label/i18n contract, minimal + realistic snippets,

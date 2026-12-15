@@ -26,10 +26,17 @@ not a general-purpose design system.
   The documented contract lives in [docs/accessibility.md](./docs/accessibility.md).
 - **Every story needs a Ladle story** in `playground/` — the gallery is the
   review surface for design changes, and CI screenshots every story
-  (`pnpm test:visual`). Intentional pixel changes update the baselines in the
-  same reviewed PR: `pnpm exec playwright test --update-snapshots` and commit
-  `tests/visual/__screenshots__/`. The job also fails if the story count drops
-  below its floor, so a broken stories glob can't ship an empty gallery again.
+  (`pnpm test:visual`). Visual baselines are **CI-shot**: never run
+  `--update-snapshots` locally or commit local PNGs (local rendering differs
+  from CI). Adding or changing a story makes the first PR `visual` job fail
+  with a missing/diff snapshot — download that run's `visual-diffs` artifact,
+  copy `test-results/<story-test>/<story-id>-actual.png` to
+  `tests/visual/__screenshots__/gallery.spec.ts/<story-id>.png`, commit the
+  PNGs in the same PR, and push so `visual` re-runs green. Drift on `main` is
+  healed by dispatching **Actions → CI → Run workflow** on `main`
+  (`visual-rebaseline` opens a baselines PR). The job also fails if the story
+  count drops below its floor, so a broken stories glob can't ship an empty
+  gallery again.
 
 ## Workflow
 
