@@ -338,7 +338,6 @@ describe('PersonaSwitcher', () => {
     await user.click(
       screen.getByRole('button', { name: /Persona: General assistant/ }),
     )
-    const toggle = screen.getByRole('button', { name: 'Search personas' })
     const dialog = screen.getByRole('dialog', { name: 'Choose a persona' })
     const focusables = Array.from(
       dialog.querySelectorAll<HTMLElement>(
