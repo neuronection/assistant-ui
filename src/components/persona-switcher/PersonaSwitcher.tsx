@@ -6,7 +6,6 @@ import {
   Copy,
   Filter,
   Lock,
-  Plus,
   Search,
   Settings2,
   Star,
@@ -126,6 +125,7 @@ export interface PersonaSwitcherProps {
   onSelect: (persona: PersonaItem) => void
   onSetDefault?: (persona: PersonaItem) => void
   onManage?: () => void
+  /** @deprecated No longer rendered in the picker; creation lives behind Manage. Retained for compatibility. */
   onCreate?: () => void
   onDuplicate?: (persona: PersonaItem) => void
   loading?: boolean
@@ -154,6 +154,7 @@ export interface PersonaPickerScreenProps {
   onSelect: (persona: PersonaItem) => void
   onSetDefault?: (persona: PersonaItem) => void
   onManage?: () => void
+  /** @deprecated No longer rendered in the picker; creation lives behind Manage. Retained for compatibility. */
   onCreate?: () => void
   onDuplicate?: (persona: PersonaItem) => void
   loading?: boolean
@@ -431,7 +432,6 @@ interface PersonaPickerBodyProps {
   onSetDefault?: (persona: PersonaItem) => void
   onDuplicate?: (persona: PersonaItem) => void
   onManage?: () => void
-  onCreate?: () => void
   loading: boolean
   error: string | null
   onRetry?: () => void
@@ -458,7 +458,6 @@ function PersonaPickerBody({
   onSetDefault,
   onDuplicate,
   onManage,
-  onCreate,
   loading,
   error,
   onRetry,
@@ -704,6 +703,24 @@ function PersonaPickerBody({
             onClick={toggleSearch}
           >
             <Search aria-hidden="true" />
+          </Button>
+        ) : null}
+        {onManage ? (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            data-as="persona-manage-button"
+            className="size-8 shrink-0 rounded-[var(--as-radius-sm)] max-sm:size-11"
+            aria-label={labels.manage}
+            title={labels.manage}
+            onClick={onManage}
+          >
+            {icons.manage ? (
+              <icons.manage aria-hidden="true" />
+            ) : (
+              <Settings2 aria-hidden="true" />
+            )}
           </Button>
         ) : null}
       </div>
@@ -1078,40 +1095,7 @@ function PersonaPickerBody({
         )}
       </div>
 
-      {onManage || onCreate ? (
-        <div className="flex flex-wrap items-center gap-1 border-t border-[var(--as-border)] p-2">
-          {onManage ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={onManage}
-            >
-              {icons.manage ? (
-                <icons.manage aria-hidden="true" />
-              ) : (
-                <Settings2 aria-hidden="true" />
-              )}
-              {labels.manage}
-            </Button>
-          ) : null}
-          {onCreate ? (
-            <Button
-              type="button"
-              size="sm"
-              className="ms-auto"
-              onClick={onCreate}
-            >
-              {icons.create ? (
-                <icons.create aria-hidden="true" />
-              ) : (
-                <Plus aria-hidden="true" />
-              )}
-              {labels.create}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
+
     </div>
   )
 }
@@ -1127,7 +1111,6 @@ export const PersonaPickerScreen = React.forwardRef<
     onSelect,
     onSetDefault,
     onManage,
-    onCreate,
     onDuplicate,
     loading = false,
     error = null,
@@ -1172,7 +1155,6 @@ export const PersonaPickerScreen = React.forwardRef<
         onSetDefault={onSetDefault}
         onDuplicate={onDuplicate}
         onManage={onManage}
-        onCreate={onCreate}
         loading={loading}
         error={error}
         onRetry={onRetry}
@@ -1202,7 +1184,6 @@ export const PersonaSwitcher = React.forwardRef<HTMLDivElement, PersonaSwitcherP
       onSelect,
       onSetDefault,
       onManage,
-      onCreate,
       onDuplicate,
       loading = false,
       error = null,
@@ -1285,7 +1266,6 @@ export const PersonaSwitcher = React.forwardRef<HTMLDivElement, PersonaSwitcherP
                 onSelect={handleSelect}
                 onSetDefault={onSetDefault}
                 onManage={onManage}
-                onCreate={onCreate}
                 onDuplicate={onDuplicate}
                 loading={loading}
                 error={error}
@@ -1367,7 +1347,6 @@ export const PersonaSwitcher = React.forwardRef<HTMLDivElement, PersonaSwitcherP
                 onSetDefault={onSetDefault}
                 onDuplicate={onDuplicate}
                 onManage={onManage}
-                onCreate={onCreate}
                 loading={loading}
                 error={error}
                 onRetry={onRetry}

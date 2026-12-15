@@ -341,10 +341,30 @@ describe('PersonaSwitcher', () => {
     )
     const toggle = screen.getByRole('button', { name: 'Search personas' })
     expect(toggle).toHaveFocus()
+    const dialog = screen.getByRole('dialog', { name: 'Choose a persona' })
+    const focusables = Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+      ),
+    )
     await user.keyboard('{Shift>}{Tab}{/Shift}')
-    expect(screen.getByRole('button', { name: 'New persona' })).toHaveFocus()
+    expect(focusables[focusables.length - 1]).toHaveFocus()
     await user.keyboard('{Tab}')
     expect(toggle).toHaveFocus()
+  })
+
+  it('shows Manage as a header icon button and no longer renders the New persona footer', async () => {
+    const user = userEvent.setup()
+    const { onManage, onCreate } = renderSwitcher()
+    await user.click(
+      screen.getByRole('button', { name: /Persona: General assistant/ }),
+    )
+    const manage = screen.getByRole('button', { name: 'Manage personas' })
+    expect(manage).toHaveAttribute('data-as', 'persona-manage-button')
+    await user.click(manage)
+    expect(onManage).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('button', { name: 'New persona' })).not.toBeInTheDocument()
+    expect(onCreate).not.toHaveBeenCalled()
   })
 
   it('closes on an outside interaction and leaves the trigger collapsed', async () => {

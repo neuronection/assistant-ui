@@ -34,8 +34,8 @@ import {
 | `pendingId` | `string \| null` | `null` | Chosen-but-not-yet-applied persona; the trigger shows the pending persona avatar and name with the Pending marker and pending note. |
 | `onSelect` | `(persona: PersonaItem) => void` | — | Row selection. The app applies it from the next message. |
 | `onSetDefault` | `(persona: PersonaItem) => void` | — | Enables the per-row “Make default” action. |
-| `onManage` | `() => void` | — | Footer “Manage personas”. |
-| `onCreate` | `() => void` | — | Footer “New persona”. |
+| `onManage` | `() => void` | — | Header icon button “Manage personas” (beside the search toggle). |
+| `onCreate` | `() => void` | — | Deprecated/no-op: the picker no longer renders a New persona footer button (creation lives behind Manage); retained for source compatibility. |
 | `onDuplicate` | `(persona: PersonaItem) => void` | — | Enables Duplicate on row-locked, copyable rows. |
 | `loading` | `boolean` | `false` | Three skeleton rows with `aria-busy`. |
 | `error` | `string \| null` | `null` | Inline `role="alert"` banner; pass `onRetry` for the Retry action. |
