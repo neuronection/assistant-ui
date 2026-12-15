@@ -154,6 +154,30 @@ describe('PersonaAvatar asset rendering', () => {
       'src',
       `${media}/thumb`,
     )
+    rerender(
+      <PersonaAvatar
+        persona={{
+          name: 'Ada Lovelace',
+          avatarUrl: `persona-media://asset/${sha}`,
+        }}
+      />,
+    )
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      `persona-media://asset/${sha}`,
+    )
+    rerender(
+      <PersonaAvatar
+        persona={{
+          name: 'Ada Lovelace',
+          avatarUrl: `persona-media://asset/${sha}/thumb`,
+        }}
+      />,
+    )
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      `persona-media://asset/${sha}/thumb`,
+    )
 
     rerender(
       <PersonaAvatar

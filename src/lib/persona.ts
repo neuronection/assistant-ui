@@ -94,6 +94,19 @@ const SAFE_IMAGE_DATA_URL =
 const PERSONA_MEDIA_ASSET_ID = /^[0-9a-f]{64}$/
 const PERSONA_MEDIA_PATH =
   /^\/api\/v1\/personas\/media\/([0-9a-f]{64})(\/thumb)?$/
+const PERSONA_MEDIA_PROTOCOL =
+  /^persona-media:\/\/asset\/([0-9a-f]{64})(\/thumb)?$/
+
+interface ParsedPersonaMediaUrl {
+  path: string
+  assetId: string
+  protocol: 'api' | 'persona-media'
+  thumb: boolean
+}
+
+function personaMediaSchemePath(assetId: string, thumb: boolean): string {
+  return `persona-media://asset/${assetId}${thumb ? '/thumb' : ''}`
+}
 
 function hasUnsafeUrlChars(value: string): boolean {
   for (let index = 0; index < value.length; index++) {
@@ -103,15 +116,29 @@ function hasUnsafeUrlChars(value: string): boolean {
   return value.includes('\\')
 }
 
-function mediaPathFromUrl(url?: string | null): { path: string; assetId: string } | null {
+function mediaPathFromUrl(url?: string | null): ParsedPersonaMediaUrl | null {
   if (!url) return null
   const value = url.trim()
   if (!value || hasUnsafeUrlChars(value)) return null
+  const protocolMatch = PERSONA_MEDIA_PROTOCOL.exec(value)
+  if (protocolMatch?.[1]) {
+    return {
+      path: value,
+      assetId: protocolMatch[1],
+      protocol: 'persona-media',
+      thumb: Boolean(protocolMatch[2]),
+    }
+  }
   if (value.startsWith('/')) {
     if (value.startsWith('//')) return null
     const match = PERSONA_MEDIA_PATH.exec(value)
     if (!match?.[1]) return null
-    return { path: value, assetId: match[1] }
+    return {
+      path: value,
+      assetId: match[1],
+      protocol: 'api',
+      thumb: Boolean(match[2]),
+    }
   }
   let parsed: URL
   try {
@@ -125,7 +152,12 @@ function mediaPathFromUrl(url?: string | null): { path: string; assetId: string 
   if (parsed.username || parsed.password || parsed.search || parsed.hash) return null
   const match = PERSONA_MEDIA_PATH.exec(parsed.pathname)
   if (!match?.[1]) return null
-  return { path: parsed.pathname, assetId: match[1] }
+  return {
+    path: parsed.pathname,
+    assetId: match[1],
+    protocol: 'api',
+    thumb: Boolean(match[2]),
+  }
 }
 
 export function isPersonaMediaAssetId(value?: string | null): boolean {
@@ -156,7 +188,10 @@ export function safePersonaMediaUrlForId(
   const parsed = mediaPathFromUrl(url)
   if (!parsed) return undefined
   if (assetId && isPersonaMediaAssetId(assetId) && parsed.assetId !== assetId.trim()) {
-    return personaMediaPath(assetId, parsed.path.endsWith('/thumb'))
+    const id = assetId.trim()
+    return parsed.protocol === 'persona-media'
+      ? personaMediaSchemePath(id, parsed.thumb)
+      : personaMediaPath(id, parsed.thumb)
   }
   return parsed.path
 }

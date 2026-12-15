@@ -78,7 +78,7 @@ import {
 
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
-| `value` | `PersonaMediaValue` (`string \| PersonaMediaAsset \| null`) | — | Current avatar as a validated data URL, a validated same-origin media URL (`/api/v1/personas/media/<sha256>(/thumb)?`), an absolute same-origin media URL, or `{ asset_id?, url?, thumb_url?, data_url? }`. Remote origins, `javascript:`, SVG and malformed paths are not rendered. |
+| `value` | `PersonaMediaValue` (`string \| PersonaMediaAsset \| null`) | — | Current avatar as a validated data URL, a validated same-origin media URL (`/api/v1/personas/media/<sha256>(/thumb)?`), an absolute same-origin media URL, desktop's safe local `persona-media://asset/<sha256>(/thumb)?` protocol, or `{ asset_id?, url?, thumb_url?, data_url? }`. Remote origins, `javascript:`, SVG, credentials/port/query/fragment/traversal and malformed paths are not rendered. |
 | `assetId` / `thumbUrl` | `string \| null` | — | Optional asset reference fields used when `value` is null/empty; derive `/api/v1/personas/media/<sha256>` when only `assetId` is set, or display `thumbUrl` when supplied. |
 | `icon` | `LucideIcon` | `UserRound` | Decorative glyph shown when no avatar is set. |
 | `name` | `string` | — | Optional name for the initial-letter fallback preview when no icon/value is set. |
@@ -207,8 +207,8 @@ value.
 | `dataUrlByteLength(dataUrl)` | Approximate decoded byte length of a base64 data URL. |
 | `isPersonaImageType(type)` | True for `image/png`, `image/jpeg`, `image/webp`. |
 | `isPersonaMediaAssetId(value)` / `personaMediaPath(assetId, thumb?)` | Validate a 64-hex SHA-256 asset id and build `/api/v1/personas/media/<sha256>(/thumb)?`. |
-| `isSafePersonaMediaUrl(url)` / `safePersonaMediaUrl(url)` | Accept relative `/api/v1/personas/media/<sha256>(/thumb)?` or absolute same-origin URLs with that path (no query/hash/userinfo/traversal); reject remote hosts, protocol-relative and unsafe schemes. Returns the relative path. |
-| `isSafePersonaImageUrl(url)` / `safePersonaImageUrl(url)` | Accept validated `data:image/(png\|jpeg\|webp);base64,…` or same-origin media URLs; no remote URLs, SVG, GIF or `javascript:`. |
+| `isSafePersonaMediaUrl(url)` / `safePersonaMediaUrl(url)` | Accept relative `/api/v1/personas/media/<sha256>(/thumb)?`, absolute same-origin URLs with that path, or desktop's safe local `persona-media://asset/<sha256>(/thumb)?` protocol (exact lowercase scheme/host, 64-hex sha256, optional `/thumb`; no query/hash/userinfo/port/traversal); reject remote hosts, other hosts/schemes, protocol-relative and unsafe schemes. Returns the normalized relative path for API URLs or the canonical `persona-media://` URL for local assets. |
+| `isSafePersonaImageUrl(url)` / `safePersonaImageUrl(url)` | Accept validated `data:image/(png\|jpeg\|webp);base64,…`, same-origin media URLs or the safe local `persona-media://asset/<sha256>(/thumb)?` protocol; no remote URLs, SVG, GIF or `javascript:`. |
 | `safePersonaDataUrl(url)` | Accept only the validated data-URL form. |
 | `personaMediaSrc(value, { thumb? })` / `personaMediaAssetId(value)` | Resolve a `PersonaMediaValue` to a safe display source (preferring media URL, then data URL, then thumb/derived path; `thumb: true` prefers `thumb_url`) and extract its asset id. |
 | `resolvePersonaAvatarSrc(persona, { thumb? })` / `personaTagImageSrc(tag, { thumb? })` | Resolve list/switcher/card avatar (`avatarUrl`/`avatarAssetId`/`avatarThumbUrl`) and tag (`imageUrl`/`assetId`/`url`/`thumbUrl`) sources. |
@@ -230,8 +230,9 @@ Both fields are controlled: `value`/`tags` in, `onChange`/`onChangeAsset` out.
 The editor keeps transient drafts plus a `lastEmitted` record so invalid local
 edits stay visible while valid value-form tags are emitted; when the host
 supplies a different `tags` array it replaces the drafts. `onChange` remains
-string-compatible: it emits a data URL or same-origin media URL (or `null` on
-remove). `onChangeAsset` emits the full normalized asset reference for hosts
+string-compatible: it emits a data URL, same-origin media URL or safe local
+`persona-media://asset/<sha256>(/thumb)?` URL (or `null` on remove).
+`onChangeAsset` emits the full normalized asset reference for hosts
 that store `asset_id`/`url` per the persona contract; use
 `personaAvatarToContract`/`personaTagImageToContract` to serialize the
 `{ data_url }` vs `{ asset_id, url }` forms and the reverse helpers to map

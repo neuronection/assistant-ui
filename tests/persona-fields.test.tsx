@@ -625,6 +625,39 @@ describe('PersonaAvatarPicker async upload and assets', () => {
     expect(container.querySelector('img')).toHaveAttribute('src', mediaPath)
     rerender(
       <PersonaAvatarPicker
+        value={`persona-media://asset/${assetId}`}
+        onChange={onChange}
+      />,
+    )
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      `persona-media://asset/${assetId}`,
+    )
+    rerender(
+      <PersonaAvatarPicker
+        value={`persona-media://asset/${assetId}/thumb`}
+        onChange={onChange}
+      />,
+    )
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      `persona-media://asset/${assetId}/thumb`,
+    )
+    rerender(
+      <PersonaAvatarPicker
+        value={{
+          asset_id: assetId,
+          url: `persona-media://asset/${assetId}`,
+        }}
+        onChange={onChange}
+      />,
+    )
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      `persona-media://asset/${assetId}`,
+    )
+    rerender(
+      <PersonaAvatarPicker
         value="https://evil.example/api/v1/personas/media/aaaa"
         onChange={onChange}
       />,
@@ -751,6 +784,19 @@ describe('PersonaTagEditor async upload and assets', () => {
     expect(container.querySelector('img')).toHaveAttribute(
       'src',
       `${mediaPath}/thumb`,
+    )
+    rerender(
+      <PersonaTagChip
+        tag={{
+          label: 'Care',
+          icon: '🩺',
+          imageUrl: `persona-media://asset/${assetId}/thumb`,
+        }}
+      />,
+    )
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      `persona-media://asset/${assetId}/thumb`,
     )
   })
 

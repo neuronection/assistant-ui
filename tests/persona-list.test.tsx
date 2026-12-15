@@ -123,6 +123,28 @@ describe('PersonaCard asset rendering', () => {
       asset.querySelector('[data-as="persona-avatar"]'),
     ).toHaveTextContent('A')
   })
+
+  it('renders the safe local persona-media protocol for avatars and tag logos', () => {
+    const scheme = `persona-media://asset/${sha}`
+    const { container } = renderGrid({
+      personas: [
+        {
+          id: 'local-asset',
+          name: 'Local asset',
+          scope: 'user',
+          avatarUrl: scheme,
+          tags: [{ label: 'Local logo', imageUrl: `${scheme}/thumb` }],
+        },
+      ],
+    })
+    const asset = container.querySelector('[data-persona-id="local-asset"]')!
+    expect(
+      asset.querySelector('[data-as="persona-avatar"] img'),
+    ).toHaveAttribute('src', scheme)
+    expect(
+      asset.querySelector('[data-as="persona-tag-chip"] img'),
+    ).toHaveAttribute('src', `${scheme}/thumb`)
+  })
 })
 
 describe('PersonaCardGrid', () => {
