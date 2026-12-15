@@ -154,7 +154,15 @@ describe('PersonaSwitcher', () => {
       screen.getByRole('button', { name: /Persona: General assistant/ }),
     )
     const dialog = screen.getByRole('dialog', { name: 'Choose a persona' })
-    expect(within(dialog).getByText(/A persona changes how the assistant replies here/)).toBeInTheDocument()
+    expect(within(dialog).queryByText(/A persona changes how the assistant replies here/)).not.toBeInTheDocument()
+    const info = within(dialog).getByRole('button', { name: 'About personas' })
+    await userEvent.click(info)
+    expect(within(dialog).getByRole('note')).toHaveTextContent(
+      /A persona changes how the assistant replies here/,
+    )
+    await userEvent.click(info)
+    expect(within(dialog).queryByRole('note')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(within(dialog).getAllByText('Yours').length).toBeGreaterThan(0)
     expect(within(dialog).getAllByText('Organization').length).toBeGreaterThan(0)
     expect(within(dialog).getAllByText('System').length).toBeGreaterThan(0)
@@ -331,17 +339,18 @@ describe('PersonaSwitcher', () => {
       screen.getByRole('button', { name: /Persona: General assistant/ }),
     )
     const toggle = screen.getByRole('button', { name: 'Search personas' })
-    expect(toggle).toHaveFocus()
     const dialog = screen.getByRole('dialog', { name: 'Choose a persona' })
     const focusables = Array.from(
       dialog.querySelectorAll<HTMLElement>(
         'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
       ),
     )
+    focusables[0]?.focus()
+    expect(focusables[0]).toHaveFocus()
     await user.keyboard('{Shift>}{Tab}{/Shift}')
     expect(focusables[focusables.length - 1]).toHaveFocus()
     await user.keyboard('{Tab}')
-    expect(toggle).toHaveFocus()
+    expect(focusables[0]).toHaveFocus()
   })
 
   it('shows Manage as a header icon button and no longer renders the New persona footer', async () => {

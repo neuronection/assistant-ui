@@ -4,6 +4,7 @@ import {
   ChevronDown,
   ChevronLeft,
   Filter,
+  Info,
   Lock,
   Search,
   Settings2,
@@ -63,6 +64,7 @@ export interface PersonaSwitcherLabels {
   pendingNote: (name: string) => string
   panelTitle: string
   panelDescription: string
+  infoButton: string
   searchLabel: string
   searchButton: string
   searchPlaceholder: string
@@ -106,6 +108,7 @@ export interface PersonaSwitcherIcons {
   setDefault?: LucideIcon
   back?: LucideIcon
   check?: LucideIcon
+  info?: LucideIcon
 }
 
 export interface PersonaTriggerProps
@@ -190,6 +193,7 @@ const defaultLabels: PersonaSwitcherLabels = {
   panelTitle: 'Choose a persona',
   panelDescription:
     'A persona changes how the assistant replies here. It only uses tools you already have.',
+  infoButton: 'About personas',
   searchLabel: 'Search personas',
   searchButton: 'Search personas',
   searchPlaceholder: 'Search personas',
@@ -480,6 +484,7 @@ function PersonaPickerBody({
   const searchToggleRef = React.useRef<HTMLButtonElement>(null)
   const openFocusRef = React.useRef(false)
   const [search, setSearch] = React.useState('')
+  const [infoOpen, setInfoOpen] = React.useState(false)
   const [searchOpen, setSearchOpen] = React.useState(
     () => !searchCollapsible || searchInitiallyOpen,
   )
@@ -487,6 +492,7 @@ function PersonaPickerBody({
   const [internalSelectedTags, setInternalSelectedTags] = React.useState<string[]>([])
   const [showAllTags, setShowAllTags] = React.useState(false)
   const searchId = `${uid}-persona-search`
+  const infoId = `${uid}-persona-info`
 
   React.useEffect(() => {
     if (!autoFocus) return
@@ -598,6 +604,12 @@ function PersonaPickerBody({
   }, [onSelect, visible])
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape' && infoOpen) {
+      event.preventDefault()
+      event.stopPropagation()
+      setInfoOpen(false)
+      return
+    }
     if (event.key === 'Escape' && onClose) {
       event.preventDefault()
       onClose()
@@ -662,7 +674,7 @@ function PersonaPickerBody({
       className="flex min-h-0 flex-1 flex-col"
       onKeyDown={onKeyDown}
     >
-      <div className="flex items-start gap-2 border-b border-[var(--as-border)] p-2">
+      <div className="flex items-center gap-2 border-b border-[var(--as-border)] p-2">
         {showBack ? (
           <Button
             type="button"
@@ -682,10 +694,26 @@ function PersonaPickerBody({
         ) : null}
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold text-[var(--as-fg)]">{labels.panelTitle}</h2>
-          <p className="mt-0.5 text-xs text-[var(--as-muted-fg)]">
-            {labels.panelDescription}
-          </p>
         </div>
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          data-as="persona-info-toggle"
+          data-active={infoOpen || undefined}
+          className="size-8 shrink-0 rounded-[var(--as-radius-sm)] aria-[expanded=true]:bg-[var(--as-secondary)] max-sm:size-11"
+          aria-label={labels.infoButton}
+          title={labels.infoButton}
+          aria-expanded={infoOpen}
+          aria-controls={infoOpen ? infoId : undefined}
+          onClick={() => setInfoOpen((value) => !value)}
+        >
+          {icons.info ? (
+            <icons.info aria-hidden="true" />
+          ) : (
+            <Info aria-hidden="true" />
+          )}
+        </Button>
         {searchCollapsible ? (
           <Button
             ref={searchToggleRef}
@@ -723,6 +751,17 @@ function PersonaPickerBody({
           </Button>
         ) : null}
       </div>
+
+      {infoOpen ? (
+        <div
+          id={infoId}
+          role="note"
+          data-as="persona-info"
+          className="border-b border-[var(--as-border)] px-3 py-2 text-xs text-[var(--as-muted-fg)]"
+        >
+          {labels.panelDescription}
+        </div>
+      ) : null}
 
       {searchOpen ? (
         <div id={searchId} className="p-2" onKeyDown={onSearchKeyDown}>
