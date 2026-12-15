@@ -219,7 +219,7 @@ describe('PersonaSwitcher', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('offers set-default and locked duplicate row actions', async () => {
+  it('offers set-default action and never renders per-row duplicate/copy buttons', async () => {
     const user = userEvent.setup()
     const { onSetDefault, onDuplicate } = renderSwitcher()
     await user.click(
@@ -231,15 +231,15 @@ describe('PersonaSwitcher', () => {
       }),
     )
     expect(onSetDefault).toHaveBeenCalledWith(personas[2])
-    await user.click(
-      screen.getByRole('button', { name: 'Duplicate Ward handoff' }),
-    )
-    expect(onDuplicate).toHaveBeenCalledWith(personas[1])
+    expect(
+      screen.queryByRole('button', { name: 'Duplicate Ward handoff' }),
+    ).not.toBeInTheDocument()
+    expect(onDuplicate).not.toHaveBeenCalled()
   })
 
-  it('hides duplicate when the row is copyable=false or no handler is given', async () => {
+  it('keeps duplicate/copy actions in the manage page rather than the picker rows', async () => {
     const user = userEvent.setup()
-    const { unmount } = renderSwitcher({
+    renderSwitcher({
       personas: personas.map((persona) =>
         persona.id === 'org' ? { ...persona, copyable: false } : persona,
       ),
@@ -248,16 +248,7 @@ describe('PersonaSwitcher', () => {
       screen.getByRole('button', { name: /Persona: General assistant/ }),
     )
     expect(
-      screen.queryByRole('button', { name: 'Duplicate Ward handoff' }),
-    ).not.toBeInTheDocument()
-    unmount()
-
-    renderSwitcher({ onDuplicate: undefined })
-    await user.click(
-      screen.getByRole('button', { name: /Persona: General assistant/ }),
-    )
-    expect(
-      screen.queryByRole('button', { name: 'Duplicate Ward handoff' }),
+      screen.queryByRole('button', { name: /Duplicate / }),
     ).not.toBeInTheDocument()
   })
 
@@ -897,7 +888,7 @@ describe('PersonaSwitcher', () => {
     expect(archivedRow).toBeDisabled()
   })
 
-  it('uses the shared action rule helper for unlocked duplicates and locked omitted copyable rows', async () => {
+  it('never renders duplicate/copy row actions for unlocked or locked rows in the picker', async () => {
     const user = userEvent.setup()
     renderSwitcher({
       personas: [
@@ -922,14 +913,8 @@ describe('PersonaSwitcher', () => {
       screen.getByRole('button', { name: /Persona: Unlocked row/ }),
     )
     expect(
-      screen.getByRole('button', { name: 'Duplicate Unlocked row' }),
-    ).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'Duplicate Locked omitted' }),
+      screen.queryByRole('button', { name: /Duplicate / }),
     ).not.toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Duplicate Locked copyable' }),
-    ).toBeInTheDocument()
   })
 
   it('compacts long tag filters with show-all/count and always-available clear when selected', async () => {

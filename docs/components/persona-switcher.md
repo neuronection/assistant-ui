@@ -36,7 +36,7 @@ import {
 | `onSetDefault` | `(persona: PersonaItem) => void` | — | Enables the per-row “Make default” action. |
 | `onManage` | `() => void` | — | Header icon button “Manage personas” (beside the search toggle). |
 | `onCreate` | `() => void` | — | Deprecated/no-op: the picker no longer renders a New persona footer button (creation lives behind Manage); retained for source compatibility. |
-| `onDuplicate` | `(persona: PersonaItem) => void` | — | Enables Duplicate on row-locked, copyable rows. |
+| `onDuplicate` | `(persona: PersonaItem) => void` | — | Deprecated/no-op: picker rows no longer render Duplicate/copy; duplication lives in the Manage personas page/card list. Retained for source compatibility. |
 | `loading` | `boolean` | `false` | Three skeleton rows with `aria-busy`. |
 | `error` | `string \| null` | `null` | Inline `role="alert"` banner; pass `onRetry` for the Retry action. |
 | `onRetry` | `() => void` | — | Retry action in the error banner. |
@@ -73,8 +73,8 @@ import {
 | `tags` | `PersonaTag[]` | Optional tags `{ label, icon?, imageUrl? }`; rendered as chips and used for tag filtering and search. Labels are authored data. |
 | `isDefault` | `boolean` | Default marker and sort-first within the group. |
 | `defaultLocked` | `boolean` | With `isDefault`, renders “Managed by your organization”. |
-| `rowLocked` | `boolean` | Read-only row; Duplicate requires explicit `copyable: true` (see the shared action-rule helper exported from this module and `persona-list`). |
-| `copyable` | `boolean` | `false` hides Duplicate; `true` allows Duplicate on a locked row. |
+| `rowLocked` | `boolean` | Read-only row (no Duplicate/copy action in the picker). |
+| `copyable` | `boolean` | Used by the persona card list/Manage page action rules; picker rows do not render Duplicate. |
 | `locked` | `boolean` | Locked marker carried for shared action rules. |
 | `archived` | `boolean` | Archived marker; not selectable for a new chat. |
 | `unavailable` | `boolean` | Not-available marker (warning/outline tone); disabled row. |
@@ -108,7 +108,7 @@ label and pending note.
 
 `open` and the search term are the only internal state. Everything else is
 controlled: the app owns the list, the active/pending ids and the default row,
-and re-supplies them after `onSelect`/`onSetDefault`/`onDuplicate`. The picker
+and re-supplies them after `onSelect`/`onSetDefault`. The picker
 never fetches, never resolves defaults and never writes a persona.
 
 - grouping is `Yours → Organization → System → Built-in`; default rows sort
@@ -133,7 +133,7 @@ never fetches, never resolves defaults and never writes a persona.
   selected.
 - row action visibility uses the exported `personaActionRules` helper shared
   with [`persona-list`](./persona-list.md); locked rows require explicit
-  `copyable: true` to offer Duplicate.
+  `copyable: true` to offer Duplicate in the Manage personas card list (not the picker rows).
 - `archived`/`unavailable` rows are disabled; `rowLocked` rows stay usable
 - the popover variant is a modal Radix popover (`modal`, `aria-modal="true"`,
   focus trap/restore, background inertness); the trigger chevron rotates from

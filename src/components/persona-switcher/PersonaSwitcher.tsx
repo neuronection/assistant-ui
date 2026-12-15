@@ -3,7 +3,6 @@ import {
   Check,
   ChevronDown,
   ChevronLeft,
-  Copy,
   Filter,
   Lock,
   Search,
@@ -127,6 +126,7 @@ export interface PersonaSwitcherProps {
   onManage?: () => void
   /** @deprecated No longer rendered in the picker; creation lives behind Manage. Retained for compatibility. */
   onCreate?: () => void
+  /** @deprecated No longer rendered in the picker rows; Duplicate lives in the Manage personas page/list. Retained for compatibility. */
   onDuplicate?: (persona: PersonaItem) => void
   loading?: boolean
   error?: string | null
@@ -156,6 +156,7 @@ export interface PersonaPickerScreenProps {
   onManage?: () => void
   /** @deprecated No longer rendered in the picker; creation lives behind Manage. Retained for compatibility. */
   onCreate?: () => void
+  /** @deprecated No longer rendered in the picker rows; Duplicate lives in the Manage personas page/list. Retained for compatibility. */
   onDuplicate?: (persona: PersonaItem) => void
   loading?: boolean
   error?: string | null
@@ -430,7 +431,6 @@ interface PersonaPickerBodyProps {
   pendingId?: string | null
   onSelect: (persona: PersonaItem) => void
   onSetDefault?: (persona: PersonaItem) => void
-  onDuplicate?: (persona: PersonaItem) => void
   onManage?: () => void
   loading: boolean
   error: string | null
@@ -456,7 +456,6 @@ function PersonaPickerBody({
   pendingId = null,
   onSelect,
   onSetDefault,
-  onDuplicate,
   onManage,
   loading,
   error,
@@ -942,9 +941,8 @@ function PersonaPickerBody({
                     const rules = personaActionRules({
                       ...persona,
                       hasSetDefault: Boolean(onSetDefault),
-                      hasDuplicate: Boolean(onDuplicate),
+                      hasDuplicate: false,
                     })
-                    const canDuplicate = rules.duplicate
                     return (
                       <li
                         key={persona.id}
@@ -1062,23 +1060,7 @@ function PersonaPickerBody({
                               )}
                             </Button>
                           ) : null}
-                          {canDuplicate ? (
-                            <Button
-                              type="button"
-                              size="icon"
-                              variant="ghost"
-                              className="size-7 rounded-[var(--as-radius-sm)] max-sm:size-11"
-                              aria-label={labels.duplicate(persona.name)}
-                              title={labels.duplicate(persona.name)}
-                              onClick={() => onDuplicate?.(persona)}
-                            >
-                              {icons.duplicate ? (
-                                <icons.duplicate aria-hidden="true" />
-                              ) : (
-                                <Copy aria-hidden="true" />
-                              )}
-                            </Button>
-                          ) : null}
+
                         </span>
                       </li>
                     )
@@ -1111,7 +1093,6 @@ export const PersonaPickerScreen = React.forwardRef<
     onSelect,
     onSetDefault,
     onManage,
-    onDuplicate,
     loading = false,
     error = null,
     onRetry,
@@ -1153,7 +1134,6 @@ export const PersonaPickerScreen = React.forwardRef<
         pendingId={pendingId}
         onSelect={onSelect}
         onSetDefault={onSetDefault}
-        onDuplicate={onDuplicate}
         onManage={onManage}
         loading={loading}
         error={error}
@@ -1184,8 +1164,7 @@ export const PersonaSwitcher = React.forwardRef<HTMLDivElement, PersonaSwitcherP
       onSelect,
       onSetDefault,
       onManage,
-      onDuplicate,
-      loading = false,
+        loading = false,
       error = null,
       onRetry,
       variant = 'popover',
@@ -1266,8 +1245,7 @@ export const PersonaSwitcher = React.forwardRef<HTMLDivElement, PersonaSwitcherP
                 onSelect={handleSelect}
                 onSetDefault={onSetDefault}
                 onManage={onManage}
-                onDuplicate={onDuplicate}
-                loading={loading}
+                        loading={loading}
                 error={error}
                 onRetry={onRetry}
                 onClose={closeAndRestore}
@@ -1345,8 +1323,7 @@ export const PersonaSwitcher = React.forwardRef<HTMLDivElement, PersonaSwitcherP
                 pendingId={pendingId}
                 onSelect={handleSelect}
                 onSetDefault={onSetDefault}
-                onDuplicate={onDuplicate}
-                onManage={onManage}
+                        onManage={onManage}
                 loading={loading}
                 error={error}
                 onRetry={onRetry}
