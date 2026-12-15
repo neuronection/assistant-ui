@@ -6,3 +6,4 @@
 
 - Picker footer removed; Manage moved to a header icon button beside search; New persona action no longer rendered (`onCreate` retained as a compatibility no-op).
 - Picker rows no longer render per-row Duplicate/copy action buttons (duplicate stays in the Manage personas card list/editor); `onDuplicate` retained as a compatibility no-op.
+- Picker description copy is now hidden behind an info button in the header instead of always occupying a line.

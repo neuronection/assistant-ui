@@ -27,6 +27,10 @@ import {
 
 ## props
 
+The picker header keeps only the title and icon actions (info, search, manage).
+The `panelDescription` copy is shown only when the **About personas** info button is toggled.
+
+
 | Prop | Type | Default | Description |
 | --- | --- | --- | --- |
 | `personas` | `PersonaItem[]` | — | Rows, grouped by scope in the component. |
