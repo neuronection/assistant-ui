@@ -6,10 +6,12 @@ The chat persona picker: a named trigger plus a grouped, searchable dialog
 the app owns personas, defaults, resolution, API calls, routing and i18n.
 
 The picker is a **grouped dialog**, not a combobox: rows are native buttons with
-scope/default/pending/archived markers and row-level actions, and the search
-field inside the dialog filters name, description, reply language and tag
-labels. Personas may render an avatar image and tag chips, and the picker adds
-a multi-select tag filter bar derived from the personas' tags.
+scope/default/pending/archived markers and row-level actions, and the optional
+search field inside the dialog filters name, description, reply language and
+tag labels. Search is collapsed behind a header toggle by default so more rows
+fit; use `searchInitiallyOpen` or `searchCollapsible={false}` to show it
+immediately. Personas may render an avatar image and tag chips, and the picker
+adds a multi-select tag filter bar derived from the personas' tags.
 
 ## import
 
@@ -32,9 +34,9 @@ import {
 | `pendingId` | `string \| null` | `null` | Chosen-but-not-yet-applied persona; the trigger shows the pending persona avatar and name with the Pending marker and pending note. |
 | `onSelect` | `(persona: PersonaItem) => void` | — | Row selection. The app applies it from the next message. |
 | `onSetDefault` | `(persona: PersonaItem) => void` | — | Enables the per-row “Make default” action. |
-| `onManage` | `() => void` | — | Footer “Manage personas”. |
-| `onCreate` | `() => void` | — | Footer “New persona”. |
-| `onDuplicate` | `(persona: PersonaItem) => void` | — | Enables Duplicate on row-locked, copyable rows. |
+| `onManage` | `() => void` | — | Header icon button “Manage personas” (beside the search toggle). |
+| `onCreate` | `() => void` | — | Deprecated/no-op: the picker no longer renders a New persona footer button (creation lives behind Manage); retained for source compatibility. |
+| `onDuplicate` | `(persona: PersonaItem) => void` | — | Deprecated/no-op: picker rows no longer render Duplicate/copy; duplication lives in the Manage personas page/card list. Retained for source compatibility. |
 | `loading` | `boolean` | `false` | Three skeleton rows with `aria-busy`. |
 | `error` | `string \| null` | `null` | Inline `role="alert"` banner; pass `onRetry` for the Retry action. |
 | `onRetry` | `() => void` | — | Retry action in the error banner. |
@@ -47,13 +49,15 @@ import {
 | `enableTagFilter` | `boolean` | `true` | Shows the tag filter bar when at least one persona has tags; `false` hides it. |
 | `selectedTags` | `string[]` | — | Controlled selected tag labels. When omitted the picker keeps its own selection. |
 | `onSelectedTagsChange` | `(labels: string[]) => void` | — | Called with the next selected tag labels (canonical first-seen label casing). |
+| `searchCollapsible` | `boolean` | `true` | Hide search behind the header toggle; `false` keeps the search row always visible. |
+| `searchInitiallyOpen` | `boolean` | `false` | Open the collapsible search with the picker; ignored when `searchCollapsible={false}`. |
 | `labels` | `Partial<PersonaSwitcherLabels>` | — | All strings, including scope labels and function labels. |
 | `icons` | `PersonaSwitcherIcons` | — | Optional Lucide icons. |
 | `className` | `string` | — | Merged onto the root. |
 
 `PersonaPickerScreenProps` accepts the same props minus `variant`, `size`,
-`disabled`, `disabledReason` and `returnFocusRef`, plus `onClose` and
-`autoFocusSearch`.
+`disabled`, `disabledReason` and `returnFocusRef`, plus `onClose`,
+`autoFocusSearch`, `searchCollapsible` and `searchInitiallyOpen`.
 
 `PersonaItem`:
 
@@ -69,8 +73,8 @@ import {
 | `tags` | `PersonaTag[]` | Optional tags `{ label, icon?, imageUrl? }`; rendered as chips and used for tag filtering and search. Labels are authored data. |
 | `isDefault` | `boolean` | Default marker and sort-first within the group. |
 | `defaultLocked` | `boolean` | With `isDefault`, renders “Managed by your organization”. |
-| `rowLocked` | `boolean` | Read-only row; Duplicate requires explicit `copyable: true` (see the shared action-rule helper exported from this module and `persona-list`). |
-| `copyable` | `boolean` | `false` hides Duplicate; `true` allows Duplicate on a locked row. |
+| `rowLocked` | `boolean` | Read-only row (no Duplicate/copy action in the picker). |
+| `copyable` | `boolean` | Used by the persona card list/Manage page action rules; picker rows do not render Duplicate. |
 | `locked` | `boolean` | Locked marker carried for shared action rules. |
 | `archived` | `boolean` | Archived marker; not selectable for a new chat. |
 | `unavailable` | `boolean` | Not-available marker (warning/outline tone); disabled row. |
@@ -104,7 +108,7 @@ label and pending note.
 
 `open` and the search term are the only internal state. Everything else is
 controlled: the app owns the list, the active/pending ids and the default row,
-and re-supplies them after `onSelect`/`onSetDefault`/`onDuplicate`. The picker
+and re-supplies them after `onSelect`/`onSetDefault`. The picker
 never fetches, never resolves defaults and never writes a persona.
 
 - grouping is `Yours → Organization → System → Built-in`; default rows sort
@@ -112,7 +116,11 @@ never fetches, never resolves defaults and never writes a persona.
   “Search to narrow” appears when more were filtered
 - search matches name, description, reply-language endonym and tag labels;
   search and tag filters combine with AND across dimensions; a no-match state
-  names the query or selected tags and offers Clear / Clear filters
+  names the query or selected tags and offers Clear / Clear filters. The
+  search row is hidden by default and toggled from the header; collapsing
+  clears the query so rows cannot stay hidden by an off-screen filter, while
+  tag-filter selections remain active. Escape in the search field clears a
+  non-empty query first, then collapses and returns focus to the toggle.
 - tag filter options are derived from `personas` in first-seen order with
   case-insensitive dedupe; labels are authored data and never translated;
   the bar is omitted when no persona has tags or `enableTagFilter` is false.
@@ -125,7 +133,7 @@ never fetches, never resolves defaults and never writes a persona.
   selected.
 - row action visibility uses the exported `personaActionRules` helper shared
   with [`persona-list`](./persona-list.md); locked rows require explicit
-  `copyable: true` to offer Duplicate.
+  `copyable: true` to offer Duplicate in the Manage personas card list (not the picker rows).
 - `archived`/`unavailable` rows are disabled; `rowLocked` rows stay usable
 - the popover variant is a modal Radix popover (`modal`, `aria-modal="true"`,
   focus trap/restore, background inertness); the trigger chevron rotates from
@@ -140,7 +148,8 @@ labels: `trigger(name)`, `pendingTrigger(name)`, `pendingNote(name)`,
 `rowLabel(name, scope)`, `replyLanguage(language)`, `emptyQuery(query)`,
 `noMatchForTags(tags)`, `tagChipLabel(tag)`, `removeTag(tag)`, `tagsCount(n)`,
 `showAllTags(count)`. Tag-filter strings: `filterByTags`, `clearFilters`,
-`showFewerTags`. Persona names, descriptions and tag labels are data and are
+`showFewerTags`. Search toggle string: `searchButton` (default
+`Search personas`). Persona names, descriptions and tag labels are data and are
 never translated by the library. `scopeLabel` supplies the product's scope
 term (“Yours”, “Organization”, “System”, “Built-in”) for both the group
 heading and the badge. Hosts that override `trigger` for localization should
@@ -235,13 +244,21 @@ buttons with a focus ring and 44 px `max-sm` targets; selections update
 and ArrowDown moves to the first enabled row. Filter-empty states announce
 `noMatchForTags` through a `role="status"` live region. ArrowDown/ArrowUp/
 Home/End walk rows; Enter on the search field selects the first enabled row;
-the current row scrolls into view. Roving tabindex is not applied: Tab walks
-every row/action in DOM order and arrows move between rows (documented
-behavior). Transitions are disabled under reduced motion. The panel width is
-`min(22.5rem, calc(100vw - 2rem))` and the middle list scrolls internally, so
-the 320 px rail stays readable. Clean under jest-axe closed, open, loading,
-empty, error, inline, RTL and with tag filters active or empty; see
-[accessibility.md](../accessibility.md).
+the current row scrolls into view. The collapsible search toggle is a named
+icon button (`labels.searchButton`, default “Search personas”) with
+`aria-expanded`, `aria-controls` while open, a focus ring and a 44 px `max-sm`
+target; opening focuses the input and collapsing returns focus to the toggle
+(collapsing clears the query). When `autoFocusSearch` is true the picker opens
+focus on the toggle (or the input when the search is initially open); hidden
+inputs are never focused. Escape in the search field clears then collapses
+without closing the dialog. Roving tabindex is not applied: Tab walks every
+row/action in DOM order and arrows move between rows (documented behavior).
+Transitions are disabled under reduced motion. The panel width is
+`min(22.5rem, calc(100vw - 2rem))` and its max height is
+`min(78vh, 560px)`; the middle list scrolls internally, so the 320 px rail
+stays readable and nothing clips. Clean under jest-axe closed, open (search
+collapsed and expanded), loading, empty, error, inline, RTL and with tag
+filters active or empty; see [accessibility.md](../accessibility.md).
 
 ## related
 
