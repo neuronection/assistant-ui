@@ -1,1 +1,6 @@
-export { SettingsShell, type SettingsNavItem, type SettingsShellProps } from './SettingsShell'
+export {
+  SettingsShell,
+  type SettingsNavItem,
+  type SettingsShellBack,
+  type SettingsShellProps,
+} from './SettingsShell'

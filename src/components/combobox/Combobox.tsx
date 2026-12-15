@@ -425,7 +425,7 @@ export const Combobox = React.forwardRef<HTMLButtonElement, ComboboxProps>(funct
                 }
               }}
               className={cn(
-                'flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--as-radius)] border border-[var(--as-border)] bg-[var(--as-surface)] px-3 py-2 text-sm text-[var(--as-fg)] transition-colors hover:border-[var(--as-fg)]/30 focus-visible:border-[var(--as-focus-ring)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--as-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
+                'flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--as-radius)] border border-[var(--as-border)] bg-[var(--as-surface)] px-3 py-2 text-sm text-[var(--as-fg)] transition-colors hover:border-[var(--as-fg)]/30 focus-visible:border-[var(--as-focus-ring)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--as-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-11 motion-reduce:transition-none',
                 error && 'border-[var(--as-danger)]',
                 clearable && selectedOption && 'pr-14',
               )}
@@ -450,7 +450,7 @@ export const Combobox = React.forwardRef<HTMLButtonElement, ComboboxProps>(funct
             <button
               type="button"
               aria-label={clearLabel}
-              className="absolute right-7 top-1/2 [translate:0_-50%] cursor-pointer rounded-[var(--as-radius-sm)] p-0.5 text-[var(--as-muted-fg)] hover:text-[var(--as-fg)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--as-focus-ring)]"
+              className="absolute right-7 top-1/2 inline-flex [translate:0_-50%] cursor-pointer items-center justify-center rounded-[var(--as-radius-sm)] p-0.5 text-[var(--as-muted-fg)] hover:text-[var(--as-fg)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--as-focus-ring)] max-sm:min-h-11 max-sm:min-w-11"
               onClick={(event) => {
                 event.stopPropagation()
                 onChange('')

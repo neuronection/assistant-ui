@@ -256,7 +256,7 @@ describe('PersonaCardGrid', () => {
     expect(onDelete).toHaveBeenCalledWith(personas[0])
   })
 
-  it('disables every card control when actionsDisabled is set', () => {
+  it('keeps open available while actionsDisabled disables only the card actions', () => {
     const { container } = renderGrid({
       personas: [
         {
@@ -268,9 +268,13 @@ describe('PersonaCardGrid', () => {
       ],
     })
     const card = container.querySelector('[data-persona-id="busy"]')!
+    const open = within(card as HTMLElement).getByRole('button', {
+      name: 'Edit Busy persona',
+    })
+    expect(open).not.toBeDisabled()
     const buttons = within(card as HTMLElement).getAllByRole('button')
     expect(buttons).toHaveLength(4)
-    for (const button of buttons) {
+    for (const button of buttons.filter((entry) => entry !== open)) {
       expect(button).toBeDisabled()
     }
   })
@@ -367,16 +371,17 @@ describe('PersonaCardGrid', () => {
     expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument()
   })
 
-  it('uses a responsive grid with no fixed overflow at narrow widths', () => {
+  it('uses a responsive grid via the min card CSS variable with no fixed overflow at narrow widths', () => {
     const { container } = render(
       <div style={{ width: 320 }}>
         <PersonaCardGrid personas={personas} onOpen={vi.fn()} />
       </div>,
     )
     const grid = container.querySelector('[data-as="persona-card-grid"]')!
-    expect(grid.getAttribute('style')).toContain(
-      'repeat(auto-fill, minmax(240px, 1fr))',
+    expect((grid as HTMLElement).style.getPropertyValue('--as-persona-card-min')).toBe(
+      '240px',
     )
+    expect((grid as HTMLElement).style.gridTemplateColumns).toBe('')
     expect(grid.className).toContain('grid')
     expect(grid.className).toContain('min-w-0')
     expect(grid.className).not.toContain('overflow-x-auto')
@@ -450,5 +455,230 @@ describe('PersonaCardGrid', () => {
 
     const error = renderGrid({ personas: [], error: 'Boom' })
     expect(await axe(error.container)).toHaveNoViolations()
+  })
+
+  it('renders safe deep links and falls back to a button for unsafe hrefs', () => {
+    const { container, onOpen, unmount } = renderGrid({
+      hrefFor: (persona) => `/settings/personas/${persona.id}`,
+    })
+    const link = screen.getByRole('link', { name: 'Edit Interview coach' })
+    expect(link).toHaveAttribute('href', '/settings/personas/coach')
+    expect(link.querySelector('a, button')).toBeNull()
+    fireEvent.click(link)
+    expect(onOpen).toHaveBeenCalledWith(personas[1])
+    expect(container.querySelector('a[data-as="persona-card-open"]')).not.toBeNull()
+    unmount()
+
+    const unsafe = renderGrid({
+      hrefFor: () => 'javascript:alert(1)',
+    })
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Edit General assistant' }),
+    ).toBeInTheDocument()
+    unsafe.unmount()
+
+    renderGrid({ hrefFor: () => 'https://evil.example/persona' })
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('supports view/open read-only labels and keeps open active when actions are disabled', async () => {
+    const user = userEvent.setup()
+    const { onOpen, unmount } = renderGrid({
+      labels: { viewNamed: (name) => `View ${name}` },
+      personas: [
+        {
+          id: 'readonly',
+          name: 'Read only persona',
+          scope: 'organization',
+          actionsDisabled: true,
+        },
+      ],
+    })
+    const open = screen.getByRole('button', { name: 'View Read only persona' })
+    expect(open).not.toBeDisabled()
+    await user.click(open)
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    unmount()
+
+    renderGrid({
+      labels: {
+        editNamed: (name) => `Edit ${name}`,
+        openNamed: (name) => `Open ${name}`,
+        viewNamed: (name) => `View ${name}`,
+      },
+      personas: [
+        { id: 'named', name: 'Named persona', scope: 'user' },
+      ],
+    })
+    expect(
+      screen.getByRole('button', { name: 'Open Named persona' }),
+    ).toBeInTheDocument()
+  })
+
+  it('supports lifecycle actions, extra action slot, lock/unlock and per-card busy state', async () => {
+    const user = userEvent.setup()
+    const onArchive = vi.fn()
+    const onPublish = vi.fn()
+    const onLock = vi.fn()
+    const onUnlock = vi.fn()
+    const onVersionHistory = vi.fn()
+    const renderActions = (persona: PersonaCardItem) => (
+      <button type="button" key="extra" aria-label={`Extra ${persona.name}`}>
+        Extra
+      </button>
+    )
+    renderGrid({
+      personas: [
+        { id: 'unlocked', name: 'Unlocked persona', scope: 'user' },
+        {
+          id: 'locked',
+          name: 'Locked persona',
+          scope: 'user',
+          locked: true,
+          busyAction: 'publish',
+        },
+      ],
+      onArchive,
+      onPublish,
+      onLock,
+      onUnlock,
+      onVersionHistory,
+      renderActions,
+    })
+    await user.click(screen.getByRole('button', { name: 'Archive Unlocked persona' }))
+    expect(onArchive).toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Publish Unlocked persona' }))
+    expect(onPublish).toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Lock Unlocked persona' }))
+    expect(onLock).toHaveBeenCalled()
+    await user.click(
+      screen.getByRole('button', { name: 'Version history for Unlocked persona' }),
+    )
+    expect(onVersionHistory).toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Extra Unlocked persona' }))
+    expect(
+      screen.queryByRole('button', { name: 'Unlock Unlocked persona' }),
+    ).not.toBeInTheDocument()
+
+    expect(
+      screen.queryByRole('button', { name: 'Lock Locked persona' }),
+    ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Unlock Locked persona' }))
+    expect(onUnlock).toHaveBeenCalled()
+    const busyPublish = screen.getByRole('button', {
+      name: 'Publish Locked persona',
+    })
+    expect(busyPublish).toBeDisabled()
+    expect(busyPublish).toHaveAttribute('aria-busy', 'true')
+    expect(
+      screen.getByRole('button', { name: 'Archive Locked persona' }),
+    ).not.toBeDisabled()
+  })
+
+  it('filters by search and tags with toolbar/footer slots, no-results and clear', async () => {
+    const user = userEvent.setup()
+    const onSearchChange = vi.fn()
+    const { unmount } = renderGrid({
+      searchable: true,
+      enableTagFilter: true,
+      onSearchChange,
+      toolbar: <div data-testid="toolbar">Toolbar</div>,
+      footer: <div data-testid="footer">Pagination</div>,
+    })
+    expect(screen.getByTestId('toolbar')).toBeInTheDocument()
+    expect(screen.getByTestId('footer')).toBeInTheDocument()
+    const search = screen.getByRole('textbox', { name: 'Search personas' })
+    await user.type(search, 'zzz')
+    expect(onSearchChange).toHaveBeenLastCalledWith('zzz')
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'No personas match your filters.',
+    )
+    await user.click(screen.getAllByRole('button', { name: 'Clear filters' })[0]!)
+    expect(
+      screen.getByRole('button', { name: 'Edit General assistant' }),
+    ).toBeInTheDocument()
+
+    const filterGroup = screen.getByRole('group', { name: 'Filter by tags' })
+    await user.click(within(filterGroup).getByRole('button', { name: 'Writing' }))
+    expect(
+      screen.getByRole('button', { name: 'Edit General assistant' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Edit Interview coach' }),
+    ).not.toBeInTheDocument()
+    expect(within(filterGroup).getByText('1 tag')).toBeInTheDocument()
+    unmount()
+
+    renderGrid({
+      searchable: true,
+      searchValue: 'coach',
+      onSearchChange,
+    })
+    expect(
+      screen.getByRole('button', { name: 'Edit Interview coach' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Edit General assistant' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('gives error precedence over loading so banner and skeletons never render together', () => {
+    const { container } = renderGrid({
+      personas: [],
+      loading: true,
+      error: 'Boom',
+    })
+    const grid = container.querySelector('[data-as="persona-card-grid"]')!
+    expect(grid).toHaveAttribute('data-state', 'error')
+    expect(grid).not.toHaveAttribute('aria-busy')
+    expect(screen.getByRole('alert')).toHaveTextContent('Boom')
+    expect(
+      container.querySelectorAll('[data-as="persona-card-skeleton"]'),
+    ).toHaveLength(0)
+  })
+
+  it('exposes state descriptions, caps secondary badges, tones states and uses motion/touch hooks', () => {
+    const { container, unmount } = renderGrid()
+    const handoff = container.querySelector('[data-persona-id="handoff"]')!
+    const open = handoff.querySelector('[data-as="persona-card-open"]')!
+    const describedBy = open.getAttribute('aria-describedby')
+    expect(describedBy).toBeTruthy()
+    const description = document.getElementById(describedBy!)!
+    expect(description.textContent).toContain('Default')
+    expect(description.textContent).toContain('Imported')
+    expect(description.textContent).toContain('Archived')
+    expect(description.textContent).toContain('Not available')
+    expect(description.textContent).toContain('Managed by your organization')
+    expect(handoff.querySelector('[data-as="persona-card-secondary"]')).toHaveTextContent(
+      '+2',
+    )
+    expect(open.className).toContain('outline-offset-[-2px]')
+    expect(open.className).toContain('motion-reduce:transition-none')
+    expect(
+      handoff.querySelector('[data-action="delete"]'),
+    ).toBeNull()
+    unmount()
+
+    const second = renderGrid({
+      personas: [
+        {
+          id: 'unavailable',
+          name: 'Unavailable persona',
+          scope: 'system',
+          unavailable: true,
+          unavailableReason: 'Provider is offline',
+        },
+      ],
+      onDelete: vi.fn(),
+    })
+    const card = second.container.querySelector('[data-persona-id="unavailable"]')!
+    const badge = within(card as HTMLElement).getByText('Not available')
+    expect(badge.className).toContain('bg-[var(--as-warning)]')
+    expect(badge.className).not.toContain('danger')
+    expect(card).toHaveTextContent('Provider is offline')
+    const deleteButton = card.querySelector('[data-action="delete"]')!
+    expect(deleteButton.className).toContain('text-[var(--as-danger)]')
+    expect(deleteButton.className).toContain('max-sm:size-11')
   })
 })

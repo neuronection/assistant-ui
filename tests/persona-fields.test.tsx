@@ -1,15 +1,31 @@
 import * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'jest-axe'
 
+import { Star, UserRound } from 'lucide-react'
+
 import {
+  PERSONA_ACCENTS,
+  PERSONA_DESCRIPTION_MAX,
+  PERSONA_IMAGE_MAX_SOURCE_BYTES,
+  PERSONA_LANGUAGE_NOTES_MAX,
+  PERSONA_LOCALE_DESCRIPTION_MAX,
+  PERSONA_LOCALE_LANGUAGE_NOTES_MAX,
+  PERSONA_LOCALE_NAME_MAX,
+  PERSONA_NAME_MAX,
+  PERSONA_PROMPT_HARD_MAX,
+  PERSONA_PROMPT_SOFT_MAX,
+  PersonaAccentPicker,
   PersonaAvatarPicker,
+  PersonaIconPicker,
   PersonaImageError,
+  PersonaResponseLanguageField,
   PersonaTagChip,
   PersonaTagEditor,
   encodeImageFile,
+  isSafePersonaImageUrl,
   type PersonaTag,
 } from '../src/components/persona-fields'
 
@@ -365,5 +381,192 @@ describe('encodeImageFile', () => {
     })
     expect(result).toBe('data:image/webp;base64,AAAA')
     expect(drawImage).toHaveBeenCalledWith(expect.anything(), -64, 0, 256, 128)
+  })
+
+  it('rejects oversized raw files before FileReader runs', async () => {
+    let readerConstructed = false
+    vi.stubGlobal(
+      'FileReader',
+      class {
+        constructor() {
+          readerConstructed = true
+        }
+      } as unknown as typeof FileReader,
+    )
+    const file = new File(['x'], 'huge.png', { type: 'image/png' })
+    Object.defineProperty(file, 'size', {
+      value: PERSONA_IMAGE_MAX_SOURCE_BYTES + 1,
+    })
+    await expect(
+      encodeImageFile(file, { size: 128, maxBytes: 96 * 1024 }),
+    ).rejects.toMatchObject({ code: 'too-large' })
+    expect(readerConstructed).toBe(false)
+  })
+
+  it('rejects oversized dimensions and animated images from the header before decoding', async () => {
+    let readerConstructed = false
+    vi.stubGlobal(
+      'FileReader',
+      class {
+        constructor() {
+          readerConstructed = true
+        }
+      } as unknown as typeof FileReader,
+    )
+    const pngBytes = new Uint8Array(24)
+    pngBytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    new DataView(pngBytes.buffer).setUint32(16, 5000)
+    new DataView(pngBytes.buffer).setUint32(20, 16)
+    const hugePng = new File([pngBytes], 'huge.png', { type: 'image/png' })
+    await expect(
+      encodeImageFile(hugePng, { size: 128, maxBytes: 96 * 1024 }),
+    ).rejects.toMatchObject({ code: 'too-large' })
+
+    const webpBytes = new Uint8Array(30)
+    const ascii = (start: number, text: string) => {
+      for (let i = 0; i < text.length; i++) {
+        webpBytes[start + i] = text.charCodeAt(i)
+      }
+    }
+    ascii(0, 'RIFF')
+    ascii(8, 'WEBP')
+    ascii(12, 'VP8X')
+    webpBytes[20] = 0x02
+    const animated = new File([webpBytes], 'anim.webp', { type: 'image/webp' })
+    await expect(
+      encodeImageFile(animated, { size: 128, maxBytes: 96 * 1024 }),
+    ).rejects.toMatchObject({ code: 'unsupported' })
+
+    const apngBytes = new Uint8Array(36)
+    apngBytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    new DataView(apngBytes.buffer).setUint32(16, 32)
+    new DataView(apngBytes.buffer).setUint32(20, 32)
+    apngBytes.set([0x61, 0x63, 0x54, 0x4c], 24)
+    const apng = new File([apngBytes], 'anim.png', { type: 'image/png' })
+    await expect(
+      encodeImageFile(apng, { size: 128, maxBytes: 96 * 1024 }),
+    ).rejects.toMatchObject({ code: 'unsupported' })
+    expect(readerConstructed).toBe(false)
+  })
+})
+
+describe('persona field contract additions', () => {
+  it('exports shared contract constants and accents', () => {
+    expect(PERSONA_NAME_MAX).toBe(40)
+    expect(PERSONA_DESCRIPTION_MAX).toBe(120)
+    expect(PERSONA_LANGUAGE_NOTES_MAX).toBe(500)
+    expect(PERSONA_PROMPT_SOFT_MAX).toBe(4000)
+    expect(PERSONA_PROMPT_HARD_MAX).toBe(8192)
+    expect(PERSONA_LOCALE_NAME_MAX).toBe(40)
+    expect(PERSONA_LOCALE_DESCRIPTION_MAX).toBe(120)
+    expect(PERSONA_LOCALE_LANGUAGE_NOTES_MAX).toBe(500)
+    expect(PERSONA_ACCENTS).toEqual([
+      'primary',
+      'ai',
+      'success',
+      'warning',
+      'neutral',
+    ])
+  })
+
+  it('names the avatar fallback from the name and rejects unsafe image URLs', () => {
+    const { container, rerender } = render(
+      <PersonaAvatarPicker value={null} name="Ada Lovelace" onChange={vi.fn()} />,
+    )
+    expect(container).toHaveTextContent('A')
+    expect(
+      container.querySelector('[data-as="persona-avatar-preview"] svg'),
+    ).toBeNull()
+    rerender(
+      <PersonaAvatarPicker
+        value="https://evil.example/avatar.png"
+        name="Ada Lovelace"
+        onChange={vi.fn()}
+      />,
+    )
+    expect(container.querySelector('img')).toBeNull()
+    expect(isSafePersonaImageUrl('https://evil.example/a.png')).toBe(false)
+    expect(isSafePersonaImageUrl('data:image/png;base64,AAAA')).toBe(true)
+    rerender(
+      <PersonaAvatarPicker
+        value="data:image/svg+xml;base64,AAAA"
+        onChange={vi.fn()}
+      />,
+    )
+    expect(container.querySelector('img')).toBeNull()
+  })
+
+  it('rejects unsafe tag logo images', () => {
+    const { container } = render(
+      <PersonaTagChip tag={{ label: 'Care', imageUrl: 'javascript:alert(1)' }} />,
+    )
+    expect(container.querySelector('img')).toBeNull()
+    expect(container).toHaveTextContent('Care')
+  })
+
+  it('selects an accent with radiogroup keyboard navigation and 44px targets', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const { container } = render(
+      <PersonaAccentPicker value="primary" onChange={onChange} />,
+    )
+    const group = screen.getByRole('radiogroup', { name: 'Accent' })
+    const radios = within(group).getAllByRole('radio')
+    expect(radios).toHaveLength(5)
+    expect(radios[0]).toHaveAttribute('aria-checked', 'true')
+    expect(radios[0]!.className).toContain('min-h-11')
+    radios[0]!.focus()
+    await user.keyboard('{ArrowRight}')
+    expect(onChange).toHaveBeenLastCalledWith('ai')
+    await user.keyboard('{End}')
+    expect(onChange).toHaveBeenLastCalledWith('neutral')
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('renders a generic icon picker with radio semantics and clear', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const { container } = render(
+      <PersonaIconPicker
+        value="star"
+        onChange={onChange}
+        options={[
+          { key: 'user', icon: UserRound, label: 'Person' },
+          { key: 'star', icon: Star, label: 'Star' },
+        ]}
+      />,
+    )
+    const group = screen.getByRole('radiogroup', { name: 'Icon' })
+    const star = within(group).getByRole('radio', { name: 'Star' })
+    expect(star).toHaveAttribute('aria-checked', 'true')
+    await user.click(within(group).getByRole('radio', { name: 'Person' }))
+    expect(onChange).toHaveBeenCalledWith('user')
+    star.focus()
+    await user.keyboard('{ArrowLeft}')
+    expect(onChange).toHaveBeenLastCalledWith('user')
+    await user.click(screen.getByRole('button', { name: 'Clear icon' }))
+    expect(onChange).toHaveBeenLastCalledWith(null)
+    expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('composes the response-language field with Auto and falls back for unsupported tags', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const { unmount } = render(
+      <PersonaResponseLanguageField value="el" onChange={onChange} />,
+    )
+    const trigger = screen.getByRole('combobox')
+    expect(trigger).toHaveTextContent('Ελληνικά')
+    await user.click(trigger)
+    const listbox = await screen.findByRole('listbox')
+    expect(listbox).toHaveTextContent('Auto')
+    await user.click(screen.getByRole('option', { name: 'Auto' }))
+    expect(onChange).toHaveBeenCalledWith('auto')
+    unmount()
+
+    render(
+      <PersonaResponseLanguageField value="xx-unsupported" onChange={onChange} />,
+    )
+    expect(screen.getByRole('combobox')).toHaveTextContent('Auto')
   })
 })

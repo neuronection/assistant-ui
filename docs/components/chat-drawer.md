@@ -35,7 +35,10 @@ A `ref` forwards to the drawer content element (`[data-as="chat-drawer"]`).
 
 Radix Dialog semantics (focus trap, Escape, labelled `role="dialog"`);
 the resize handle is a focusable `role="separator"` with arrow-key
-resize; full-screen mode on narrow viewports keeps one escape route.
+resize, `aria-orientation="vertical"`, the accessible resize label and
+`aria-valuenow` / `aria-valuemin` / `aria-valuemax` reflecting the
+controlled width and bounds; full-screen mode on narrow viewports keeps one
+escape route.
 
 ## related
 

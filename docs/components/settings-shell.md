@@ -9,7 +9,11 @@ narrow on a wide screen, and the shell adapts to what it actually gets.
 ## import
 
 ```ts
-import { SettingsShell, type SettingsNavItem } from '@neuronection/assistant-ui/settings-shell'
+import {
+  SettingsShell,
+  type SettingsNavItem,
+  type SettingsShellBack,
+} from '@neuronection/assistant-ui/settings-shell'
 ```
 
 ## props
@@ -20,6 +24,7 @@ import { SettingsShell, type SettingsNavItem } from '@neuronection/assistant-ui/
 | `active` | `string` | — | active nav id |
 | `onNavigate` | `(id: string) => void` | — | |
 | `header` | `{ icon?: LucideIcon; title: string }` | — | small header above the nav (rail mode only) |
+| `back` | `{ label: string; onBack: () => void; icon?: LucideIcon }` | — | optional controlled Back control rendered at the top of the nav rail/header (both rail and narrow chip modes); no router dependency. Omitted ⇒ layout unchanged. |
 | `children` | `ReactNode` | — | content pane (3 of 4 columns in rail mode) |
 | `className` | `string` | — | on the outer shell (the size container; the grid lives in component CSS) |
 | `navClassName` | `string` | — | on the nav card (e.g. sticky offset) |
@@ -62,7 +67,10 @@ tests and exceptional overrides via app CSS targeting `[data-as]`.
 ## controlled contract
 
 `active` + `onNavigate` — the library renders no routes. Content pane
-switching is app-side (`active === 'models' ? <ModelsTab/> : …`).
+switching is app-side (`active === 'models' ? <ModelsTab/> : …`). `back` is
+optional and controlled: the host supplies the localized label and handler
+(for example history-aware Back to app) and the library only renders the
+button; the default arrow icon can be overridden with `back.icon`.
 
 ## labels & i18n
 
@@ -124,9 +132,11 @@ sectioned (career's settings rail shape):
 See [accessibility.md](../accessibility.md#navigation--structure):
 `<nav aria-label>` (default `"Settings sections"`, override with
 `navAriaLabel`), active entry `aria-current="page"`, nav entries are native
-buttons. Section labels are `role="presentation"` dividers (same as
-`SidebarNav`) — they do not introduce list semantics; the entries' own names
-carry the structure.
+buttons. The optional `back` control is a native button inside the `<nav>`,
+named by its visible `label` (with a decorative icon), keyboard reachable
+first and carrying a 44 px `max-sm` target. Section labels are
+`role="presentation"` dividers (same as `SidebarNav`) — they do not introduce
+list semantics; the entries' own names carry the structure.
 
 ## related
 

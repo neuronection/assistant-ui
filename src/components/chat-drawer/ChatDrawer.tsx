@@ -147,6 +147,9 @@ export const ChatDrawer = React.forwardRef<HTMLDivElement, ChatDrawerProps>(
                 role="separator"
                 aria-orientation="vertical"
                 aria-label={resizeLabel}
+                aria-valuenow={width}
+                aria-valuemin={minWidth}
+                aria-valuemax={maxWidth}
                 tabIndex={0}
                 onKeyDown={onHandleKeyDown}
                 onPointerDown={onHandlePointerDown}
@@ -154,7 +157,7 @@ export const ChatDrawer = React.forwardRef<HTMLDivElement, ChatDrawerProps>(
                 onPointerUp={onHandlePointerUp}
                 onPointerCancel={onHandlePointerUp}
                 className={cn(
-                  'group/handle absolute top-0 z-10 h-dvh w-1.5 cursor-col-resize focus-visible:outline-2 focus-visible:outline-[var(--as-focus-ring)]',
+                  'group/handle absolute top-0 z-10 h-dvh w-1.5 cursor-col-resize touch-none focus-visible:outline-2 focus-visible:outline-[var(--as-focus-ring)]',
                   side === 'right' ? '-left-1' : '-right-1',
                 )}
               >

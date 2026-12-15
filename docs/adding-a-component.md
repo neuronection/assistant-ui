@@ -109,8 +109,12 @@ exists, not that it matches the code:
 - If the component's purpose or scope shifts (what it is for, when to use
   it, what the presentational boundary keeps out), update the page's purpose and
   related-modules sections too.
-- Visual changes: refresh the story baselines in the same PR
-  (`pnpm exec playwright test --update-snapshots`).
+- Visual changes: baselines are CI-shot only. Let the PR `visual` job fail
+  on missing snapshots, download its `visual-diffs` artifact, copy
+  `test-results/.../*-actual.png` to
+  `tests/visual/__screenshots__/gallery.spec.ts/<story-id>.png`, commit those
+  PNGs in the PR and re-run the visual job. Do not run
+  `--update-snapshots` locally (local rendering can differ from CI).
 - Changeset bump: patch for fixes, minor for new props/features; breaking
   changes follow semver (consumers pin `^0.x`).
 - Keep snippets honest: prefer copying from a story or test so they

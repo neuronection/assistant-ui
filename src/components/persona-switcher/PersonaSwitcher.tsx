@@ -15,17 +15,26 @@ import {
 } from 'lucide-react'
 
 import { cn } from '../../lib/utils'
+import {
+  matchesPersonaQuery,
+  personaActionRules,
+  personaIsSelectable,
+  personaMatchesTags,
+  safePersonaImageUrl,
+  uniquePersonaTags,
+} from '../../lib/persona'
 import { Badge } from '../badge/Badge'
 import { Button } from '../button/Button'
 import { EmptyState } from '../empty-state/EmptyState'
 import { ErrorBanner } from '../error-banner/ErrorBanner'
-import { PersonaTagChip, type PersonaTag } from '../persona-fields'
+import { PersonaTagChip, type PersonaAccent, type PersonaTag } from '../persona-fields'
 import { Popover, PopoverContent, PopoverTrigger } from '../popover/Popover'
 import { SearchInput } from '../search-input/SearchInput'
 import { Skeleton } from '../skeleton/Skeleton'
 
+export type { PersonaAccent }
+
 export type PersonaScope = 'user' | 'organization' | 'system' | 'builtin'
-export type PersonaAccent = 'primary' | 'ai' | 'success' | 'warning' | 'neutral'
 export type PersonaTagFilterMode = 'any' | 'all'
 
 export interface PersonaItem {
@@ -41,8 +50,10 @@ export interface PersonaItem {
   defaultLocked?: boolean
   rowLocked?: boolean
   copyable?: boolean
+  locked?: boolean
   archived?: boolean
   unavailable?: boolean
+  unavailableReason?: string
   replyLanguage?: string
   toolsSummary?: string
 }
@@ -50,6 +61,7 @@ export interface PersonaItem {
 export interface PersonaSwitcherLabels {
   trigger: (name: string) => string
   triggerEmpty: string
+  pendingTrigger: (name: string) => string
   pendingNote: (name: string) => string
   panelTitle: string
   panelDescription: string
@@ -82,6 +94,8 @@ export interface PersonaSwitcherLabels {
   tagChipLabel: (tag: PersonaTag) => string
   removeTag: (tag: PersonaTag) => string
   tagsCount: (count: number) => string
+  showAllTags: (count: number) => string
+  showFewerTags: string
 }
 
 export interface PersonaSwitcherIcons {
@@ -163,6 +177,8 @@ const defaultScopeLabels: Record<PersonaScope, string> = {
 const defaultLabels: PersonaSwitcherLabels = {
   trigger: (name) => `Persona: ${name}. Change persona`,
   triggerEmpty: 'Choose a persona',
+  pendingTrigger: (name) =>
+    `Persona: ${name}. Change persona — Pending, applies from your next message`,
   pendingNote: (name) => `Pending: ${name} — applies from your next message`,
   panelTitle: 'Choose a persona',
   panelDescription:
@@ -196,6 +212,8 @@ const defaultLabels: PersonaSwitcherLabels = {
   tagChipLabel: (tag) => tag.label,
   removeTag: (tag) => `Remove ${tag.label}`,
   tagsCount: (count) => (count === 1 ? '1 tag' : `${count} tags`),
+  showAllTags: (count) => `Show all ${count} tags`,
+  showFewerTags: 'Show fewer tags',
 }
 
 export const PersonaScopeBadge = React.forwardRef<
@@ -253,7 +271,8 @@ export const PersonaAvatar = React.forwardRef<
   const Icon = persona.icon
   const [failedUrl, setFailedUrl] = React.useState<string | null>(null)
   const letter = (persona.name.trim()[0] ?? '?').toUpperCase()
-  const showImage = Boolean(persona.avatarUrl && failedUrl !== persona.avatarUrl)
+  const safeAvatarUrl = safePersonaImageUrl(persona.avatarUrl)
+  const showImage = Boolean(safeAvatarUrl && failedUrl !== persona.avatarUrl)
   return (
     <span
       ref={ref}
@@ -269,7 +288,7 @@ export const PersonaAvatar = React.forwardRef<
     >
       {showImage ? (
         <img
-          src={persona.avatarUrl}
+          src={safeAvatarUrl}
           alt=""
           className="size-full object-cover"
           onError={() => setFailedUrl(persona.avatarUrl ?? null)}
@@ -304,8 +323,14 @@ export const PersonaTrigger = React.forwardRef<HTMLButtonElement, PersonaTrigger
       ? labels.pendingNote(pendingPersona.name)
       : null
     const accessibleName = displayPersona
-      ? [labels.trigger(displayPersona.name), pendingLabel].filter(Boolean).join(' ')
-      : [labels.triggerEmpty, pendingLabel].filter(Boolean).join(' ')
+      ? pendingPersona
+        ? labels.pendingTrigger(displayPersona.name)
+        : labels.trigger(displayPersona.name)
+      : labels.triggerEmpty
+    const expanded =
+      props['aria-expanded'] === true ||
+      props['aria-expanded'] === 'true' ||
+      (props as Record<string, unknown>)['data-state'] === 'open'
     const title = [pendingLabel, titleProp].filter(Boolean).join(' ') || undefined
 
     return (
@@ -313,10 +338,11 @@ export const PersonaTrigger = React.forwardRef<HTMLButtonElement, PersonaTrigger
         ref={ref}
         type="button"
         data-as="persona-trigger"
+        data-expanded={expanded || undefined}
         aria-label={accessibleName}
         title={title}
         className={cn(
-          'flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-full p-0.5 pe-2 text-start transition-colors hover:bg-[var(--as-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)] disabled:pointer-events-none disabled:opacity-50',
+          'flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 rounded-full p-0.5 pe-2 text-start transition-colors hover:bg-[var(--as-secondary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)] disabled:pointer-events-none disabled:opacity-50 max-sm:min-h-11 motion-reduce:transition-none',
           className,
         )}
         {...props}
@@ -354,54 +380,17 @@ export const PersonaTrigger = React.forwardRef<HTMLButtonElement, PersonaTrigger
         ) : null}
         <ChevronDown
           aria-hidden="true"
-          className="size-3.5 shrink-0 text-[var(--as-muted-fg)] transition-transform duration-150 [[data-state=open]>&]:rotate-180"
+          className={cn(
+            'size-3.5 shrink-0 text-[var(--as-muted-fg)] transition-transform duration-150 motion-reduce:transition-none',
+            expanded && 'rotate-180',
+          )}
         />
       </button>
     )
   },
 )
 
-function personaIsSelectable(persona: PersonaItem): boolean {
-  return persona.archived !== true && persona.unavailable !== true
-}
 
-function matchesQuery(persona: PersonaItem, term: string): boolean {
-  if (!term) return true
-  const tags = (persona.tags ?? []).map((tag) => tag.label).join(' ')
-  return [persona.name, persona.description ?? '', persona.replyLanguage ?? '', tags]
-    .join(' ')
-    .toLowerCase()
-    .includes(term)
-}
-
-function uniquePersonaTags(personas: PersonaItem[]): PersonaTag[] {
-  const seen = new Set<string>()
-  const tags: PersonaTag[] = []
-  for (const persona of personas) {
-    for (const tag of persona.tags ?? []) {
-      const label = tag.label.trim()
-      if (!label) continue
-      const key = label.toLowerCase()
-      if (seen.has(key)) continue
-      seen.add(key)
-      tags.push({ ...tag, label })
-    }
-  }
-  return tags
-}
-
-function personaMatchesTags(
-  persona: PersonaItem,
-  selectedLower: string[],
-  mode: PersonaTagFilterMode,
-): boolean {
-  if (selectedLower.length === 0) return true
-  const labels = new Set(
-    (persona.tags ?? []).map((tag) => tag.label.trim().toLowerCase()),
-  )
-  if (mode === 'all') return selectedLower.every((label) => labels.has(label))
-  return selectedLower.some((label) => labels.has(label))
-}
 
 const scopeOrder: PersonaScope[] = ['user', 'organization', 'system', 'builtin']
 
@@ -480,6 +469,7 @@ function PersonaPickerBody({
   const currentRowRef = React.useRef<HTMLButtonElement>(null)
   const [search, setSearch] = React.useState('')
   const [internalSelectedTags, setInternalSelectedTags] = React.useState<string[]>([])
+  const [showAllTags, setShowAllTags] = React.useState(false)
 
   const activeSelectedTags = selectedTags ?? internalSelectedTags
   const selectedLower = React.useMemo(
@@ -488,6 +478,8 @@ function PersonaPickerBody({
   )
   const tagOptions = React.useMemo(() => uniquePersonaTags(personas), [personas])
   const showTagFilter = enableTagFilter && tagOptions.length > 0
+  const visibleTagOptions = showAllTags ? tagOptions : tagOptions.slice(0, 6)
+  const hiddenTagCount = tagOptions.length - visibleTagOptions.length
 
   const commitSelectedTags = (next: string[]) => {
     if (selectedTags === undefined) setInternalSelectedTags(next)
@@ -513,7 +505,7 @@ function PersonaPickerBody({
       sortPersonas(
         personas.filter(
           (persona) =>
-            matchesQuery(persona, term) &&
+            matchesPersonaQuery(persona, term) &&
             personaMatchesTags(persona, selectedLower, tagFilterMode),
         ),
       ),
@@ -610,7 +602,7 @@ function PersonaPickerBody({
             type="button"
             size="icon"
             variant="ghost"
-            className="size-8 shrink-0 rounded-[var(--as-radius-sm)]"
+            className="size-8 shrink-0 rounded-[var(--as-radius-sm)] max-sm:size-11"
             aria-label={labels.back}
             title={labels.back}
             onClick={onClose}
@@ -655,14 +647,44 @@ function PersonaPickerBody({
             <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--as-muted-fg)]">
               {labels.filterByTags}
             </span>
-            {emptyTags ? (
-              <span className="text-[11px] text-[var(--as-muted-fg)]">
-                {labels.tagsCount(activeSelectedTags.length)}
-              </span>
-            ) : null}
+            <span className="flex items-center gap-1">
+              {activeSelectedTags.length > 0 ? (
+                <>
+                  <span className="text-[11px] text-[var(--as-muted-fg)]">
+                    {labels.tagsCount(activeSelectedTags.length)}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 px-1.5 text-[10px] max-sm:min-h-11"
+                    onClick={clearTagFilters}
+                  >
+                    {labels.clearFilters}
+                  </Button>
+                </>
+              ) : null}
+              {tagOptions.length > 6 ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  aria-expanded={showAllTags}
+                  className="h-6 px-1.5 text-[10px] max-sm:min-h-11"
+                  onClick={() => setShowAllTags((value) => !value)}
+                >
+                  {showAllTags
+                    ? labels.showFewerTags
+                    : labels.showAllTags(tagOptions.length)}
+                </Button>
+              ) : null}
+            </span>
           </div>
-          <div className="flex flex-wrap items-center gap-1">
-            {tagOptions.map((tag) => {
+          <div
+            data-as="persona-tag-filter-options"
+            className="flex max-h-24 flex-wrap items-center gap-1 overflow-y-auto"
+          >
+            {visibleTagOptions.map((tag) => {
               const selected = selectedLower.includes(tag.label.toLowerCase())
               return (
                 <button
@@ -675,7 +697,7 @@ function PersonaPickerBody({
                   title={selected ? labels.removeTag(tag) : undefined}
                   onClick={() => toggleTag(tag)}
                   className={cn(
-                    'inline-flex cursor-pointer items-center rounded-full border px-0.5 py-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--as-focus-ring)]',
+                    'inline-flex cursor-pointer items-center rounded-full border px-0.5 py-0.5 transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--as-focus-ring)] max-sm:min-h-11 motion-reduce:transition-none',
                     selected
                       ? 'border-[var(--as-primary)] bg-[color-mix(in_srgb,var(--as-primary)_12%,transparent)] text-[var(--as-fg)]'
                       : 'border-[var(--as-border)] bg-[var(--as-surface)] text-[var(--as-muted-fg)] hover:bg-[var(--as-secondary)]',
@@ -688,16 +710,10 @@ function PersonaPickerBody({
                 </button>
               )
             })}
-            {emptyTags ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="h-6 px-1.5 text-[10px]"
-                onClick={clearTagFilters}
-              >
-                {labels.clearFilters}
-              </Button>
+            {hiddenTagCount > 0 ? (
+              <span className="text-[11px] text-[var(--as-muted-fg)]">
+                +{hiddenTagCount}
+              </span>
             ) : null}
           </div>
         </div>
@@ -747,6 +763,7 @@ function PersonaPickerBody({
                   type="button"
                   size="sm"
                   variant="outline"
+                  className="max-sm:min-h-11"
                   onClick={() => {
                     setSearch('')
                     searchRef.current?.focus()
@@ -759,6 +776,7 @@ function PersonaPickerBody({
                   type="button"
                   size="sm"
                   variant="outline"
+                  className="max-sm:min-h-11"
                   onClick={() => {
                     clearTagFilters()
                     searchRef.current?.focus()
@@ -791,18 +809,38 @@ function PersonaPickerBody({
                     const descriptionId = `${uid}-description-${persona.id}`
                     const metaId = `${uid}-meta-${persona.id}`
                     const tagsId = `${uid}-tags-${persona.id}`
+                    const stateId = `${uid}-state-${persona.id}`
                     const hasTags = Boolean(persona.tags && persona.tags.length > 0)
+                    const showManaged = Boolean(persona.defaultLocked && persona.isDefault)
+                    const stateText = [
+                      isCurrent ? labels.currentBadge : null,
+                      persona.isDefault ? labels.defaultBadge : null,
+                      isPending ? labels.pendingBadge : null,
+                      persona.archived ? labels.archivedBadge : null,
+                      persona.unavailable ? labels.unavailableBadge : null,
+                      persona.unavailableReason ?? null,
+                      showManaged ? labels.managedByOrg : null,
+                      persona.rowLocked ? labels.rowLocked : null,
+                    ]
+                      .filter(Boolean)
+                      .join('. ')
                     const describedBy =
                       [
                         persona.description ? descriptionId : null,
-                        persona.replyLanguage || persona.toolsSummary ? metaId : null,
+                        stateText ? stateId : null,
+                        persona.replyLanguage || persona.toolsSummary || persona.unavailableReason
+                          ? metaId
+                          : null,
                         hasTags ? tagsId : null,
                       ]
                         .filter(Boolean)
                         .join(' ') || undefined
-                    const showManaged = Boolean(persona.defaultLocked && persona.isDefault)
-                    const canDuplicate =
-                      Boolean(onDuplicate) && persona.rowLocked === true && persona.copyable !== false
+                    const rules = personaActionRules({
+                      ...persona,
+                      hasSetDefault: Boolean(onSetDefault),
+                      hasDuplicate: Boolean(onDuplicate),
+                    })
+                    const canDuplicate = rules.duplicate
                     return (
                       <li
                         key={persona.id}
@@ -819,7 +857,7 @@ function PersonaPickerBody({
                           aria-describedby={describedBy}
                           disabled={!selectable}
                           onClick={() => onSelect(persona)}
-                          className="flex min-w-0 flex-1 cursor-pointer items-start gap-2 rounded-[var(--as-radius-sm)] px-1.5 py-1.5 text-start outline-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--as-focus-ring)] disabled:cursor-not-allowed disabled:opacity-60 aria-[current=true]:bg-[color-mix(in_srgb,var(--as-ai)_8%,transparent)]"
+                          className="flex min-w-0 flex-1 cursor-pointer items-start gap-2 rounded-[var(--as-radius-sm)] px-1.5 py-1.5 text-start outline-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--as-focus-ring)] disabled:cursor-not-allowed disabled:opacity-60 aria-[current=true]:bg-[color-mix(in_srgb,var(--as-ai)_8%,transparent)] max-sm:min-h-11 motion-reduce:transition-none"
                         >
                           <PersonaAvatar persona={persona} className="mt-0.5" />
                           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -844,7 +882,7 @@ function PersonaPickerBody({
                                 <Badge variant="outline">{labels.archivedBadge}</Badge>
                               ) : null}
                               {persona.unavailable ? (
-                                <Badge variant="danger">{labels.unavailableBadge}</Badge>
+                                <Badge variant="warning">{labels.unavailableBadge}</Badge>
                               ) : null}
                               {showManaged ? (
                                 <Badge variant="outline">{labels.managedByOrg}</Badge>
@@ -853,6 +891,11 @@ function PersonaPickerBody({
                                 <span className="inline-flex items-center gap-0.5 text-[10px] text-[var(--as-muted-fg)]">
                                   <Lock aria-hidden="true" className="size-3" />
                                   <span className="sr-only">{labels.rowLocked}</span>
+                                </span>
+                              ) : null}
+                              {stateText ? (
+                                <span id={stateId} className="sr-only">
+                                  {stateText}
                                 </span>
                               ) : null}
                             </span>
@@ -864,7 +907,9 @@ function PersonaPickerBody({
                                 {persona.description}
                               </span>
                             ) : null}
-                            {persona.replyLanguage || persona.toolsSummary ? (
+                            {persona.replyLanguage ||
+                            persona.toolsSummary ||
+                            persona.unavailableReason ? (
                               <span
                                 id={metaId}
                                 className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--as-muted-fg)]"
@@ -874,6 +919,9 @@ function PersonaPickerBody({
                                 ) : null}
                                 {persona.toolsSummary ? (
                                   <span>{persona.toolsSummary}</span>
+                                ) : null}
+                                {persona.unavailableReason ? (
+                                  <span>{persona.unavailableReason}</span>
                                 ) : null}
                               </span>
                             ) : null}
@@ -893,15 +941,15 @@ function PersonaPickerBody({
                           </span>
                         </button>
                         <span className="flex shrink-0 items-center gap-0.5 pt-1">
-                          {onSetDefault && !persona.isDefault && selectable ? (
+                          {rules.setDefault ? (
                             <Button
                               type="button"
                               size="icon"
                               variant="ghost"
-                              className="size-7 rounded-[var(--as-radius-sm)]"
+                              className="size-7 rounded-[var(--as-radius-sm)] max-sm:size-11"
                               aria-label={labels.makeDefault(persona.name)}
                               title={labels.makeDefault(persona.name)}
-                              onClick={() => onSetDefault(persona)}
+                              onClick={() => onSetDefault?.(persona)}
                             >
                               {icons.setDefault ? (
                                 <icons.setDefault aria-hidden="true" />
@@ -915,7 +963,7 @@ function PersonaPickerBody({
                               type="button"
                               size="icon"
                               variant="ghost"
-                              className="size-7 rounded-[var(--as-radius-sm)]"
+                              className="size-7 rounded-[var(--as-radius-sm)] max-sm:size-11"
                               aria-label={labels.duplicate(persona.name)}
                               title={labels.duplicate(persona.name)}
                               onClick={() => onDuplicate?.(persona)}
@@ -1174,6 +1222,7 @@ export const PersonaSwitcher = React.forwardRef<HTMLDivElement, PersonaSwitcherP
         className={cn('inline-block min-w-0', className)}
       >
         <Popover
+          modal
           open={open}
           onOpenChange={(next) => {
             if (disabled) return
@@ -1197,6 +1246,7 @@ export const PersonaSwitcher = React.forwardRef<HTMLDivElement, PersonaSwitcherP
           {open ? (
             <PopoverContent
               role="dialog"
+              aria-modal="true"
               aria-label={labels.panelTitle}
               align="start"
               collisionPadding={8}

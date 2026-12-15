@@ -3,8 +3,10 @@ export {
   MenuTrigger,
   MenuContent,
   MenuGroup,
+  MenuRadioGroup,
   MenuItem,
   MenuCheckboxItem,
+  MenuRadioItem,
   MenuSeparator,
   MenuSub,
   MenuSubTrigger,
@@ -13,6 +15,7 @@ export {
   ActionMenu,
   type MenuItemProps,
   type MenuCheckboxItemProps,
+  type MenuRadioItemProps,
   type ActionMenuItem,
   type ActionMenuProps,
 } from './Menu'

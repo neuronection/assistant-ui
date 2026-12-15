@@ -1,9 +1,11 @@
 # Menu
 
 Radix dropdown-menu compound — `Menu`, `MenuTrigger`, `MenuContent`,
-`MenuGroup`, `MenuItem`, `MenuSeparator`, `MenuLabel` — plus `ActionMenu`,
-a self-contained trigger + items-driven menu. `MenuItem` supports
-`icon`, `danger` and `pending` (spinner + disabled).
+`MenuGroup`, `MenuRadioGroup`, `MenuRadioItem`, `MenuItem`, `MenuSeparator`,
+`MenuLabel` — plus `ActionMenu`, a self-contained trigger + items-driven menu.
+`MenuItem` supports `icon`, `danger` and `pending` (spinner + disabled);
+`MenuRadioItem` supports the same plus `menuitemradio` checked state inside
+a `MenuRadioGroup` (`value`/`onValueChange`).
 
 ## import
 
@@ -13,10 +15,13 @@ import {
   MenuTrigger,
   MenuContent,
   MenuGroup,
+  MenuRadioGroup,
+  MenuRadioItem,
   MenuItem,
   MenuSeparator,
   MenuLabel,
   ActionMenu,
+  type MenuRadioItemProps,
   type ActionMenuItem,
 } from '@neuronection/assistant-ui/menu'
 ```
@@ -32,6 +37,15 @@ Extends Radix `DropdownMenu.Item` props.
 | `pending` | `boolean` | — | spinner icon, disabled + `aria-busy` |
 | `disabled` | `boolean` | — | forwarded |
 | `onSelect` | `() => void` | — | |
+
+## props — MenuRadioGroup / MenuRadioItem
+
+`MenuRadioGroup` wraps Radix `DropdownMenu.RadioGroup`
+(`value`/`onValueChange`). `MenuRadioItem` extends Radix
+`DropdownMenu.RadioItem` props with `icon`, `danger`, `pending` and
+`disabled`; it renders `role="menuitemradio"` with `aria-checked` and a
+check indicator. Use it for locale/tabs-style single choice in an overflow
+menu; use [`Combobox`](./combobox.md) for a searchable select field.
 
 ## props — MenuContent
 
@@ -96,8 +110,9 @@ realistic (items-driven, pending state):
 ## accessibility
 
 See [accessibility.md](../accessibility.md#overlays): `role="menu"` /
-`menuitem`, ArrowDown moves focus, Enter selects, Escape closes, disabled
-items carry `data-disabled` and are not selectable.
+`menuitem` (and `menuitemradio` with `aria-checked` for `MenuRadioItem`),
+ArrowDown moves focus, Enter selects, Escape closes, disabled items carry
+`data-disabled` and are not selectable.
 
 ## related
 

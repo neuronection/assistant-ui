@@ -6,6 +6,13 @@ grouping, per-option badges and full keyboard navigation. Two flavors:
 `Combobox` (single) and `ComboboxMulti` (multi-select). Async mode: pass
 `onSearchChange` and own the filtering/fetching app-side.
 
+Use `Combobox` as the family select primitive. There is no separate
+`SelectField`: pass `label` (visible field label wired to the trigger, or
+`hideLabel` when a surrounding section titles the row), `options`,
+`value`/`onChange`, and optional `error`/`clearable`/`placeholder`. For
+language/locale selection compose `localeOptions()` from the `languages`
+subpath (or use `PersonaResponseLanguageField` for persona reply language).
+
 ## import
 
 ```ts
@@ -79,6 +86,21 @@ minimal:
   value={value}
   onChange={setValue}
   label="Letter"
+/>
+```
+
+select-field recipe (use instead of a native select or new SelectField):
+
+```tsx
+<Combobox
+  label={t('settings.visibility')}
+  options={[
+    { value: 'private', label: t('settings.visibility.private') },
+    { value: 'team', label: t('settings.visibility.team') },
+  ]}
+  value={visibility}
+  onChange={setVisibility}
+  error={error ?? undefined}
 />
 ```
 
