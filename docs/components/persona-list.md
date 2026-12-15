@@ -19,6 +19,9 @@ import {
   personaActionRules,
   isSafePersonaHref,
   isSafePersonaImageUrl,
+  isSafePersonaMediaUrl,
+  personaAvatarFromContract,
+  personaAvatarToContract,
   type PersonaCardItem,
   type PersonaCardGridIcons,
   type PersonaCardGridLabels,
@@ -87,8 +90,10 @@ Extends `PersonaItem` from [`persona-switcher`](./persona-switcher.md):
 | `scope` | `'user' \| 'organization' \| 'system' \| 'builtin'` | Scope badge via `labels.scopeLabel`. |
 | `icon` | `LucideIcon` | Decorative avatar fallback glyph. |
 | `accent` | `'primary' \| 'ai' \| 'success' \| 'warning' \| 'neutral'` | Avatar token accent. |
-| `avatarUrl` | `string` | Optional avatar data URL; only validated `data:image/(png\|jpeg\|webp);base64,…` URLs render (no remote URLs), falling back to `icon`/letter. |
-| `tags` | `PersonaTag[]` | Rendered as `PersonaTagChip` rows (wrapping, no nested controls). |
+| `avatarUrl` | `string` | Optional avatar data URL or validated same-origin media URL (`/api/v1/personas/media/<sha256>(/thumb)?` or absolute same-origin equivalent); only those render (no remote URLs), lazily with deterministic `icon`/letter fallback on error/missing. |
+| `avatarAssetId` | `string` | Optional content-addressed asset id; derives `/api/v1/personas/media/<id>/thumb` for the compact card avatar when no explicit URL is set. |
+| `avatarThumbUrl` | `string` | Optional validated same-origin thumbnail media path, preferred for the compact card avatar. |
+| `tags` | `PersonaTag[]` | Rendered as `PersonaTagChip` rows (wrapping, no nested controls); tag logos accept validated data URLs or same-origin asset URLs/`assetId` with icon fallback on error. |
 | `isDefault` | `boolean` | Default marker. |
 | `defaultLocked` | `boolean` | Locks default/delete/archive; with `isDefault` shows the managed-by-org marker. |
 | `rowLocked` | `boolean` | Read-only row: hides Delete/Archive/Publish/Lock; Duplicate requires explicit `copyable: true`. |

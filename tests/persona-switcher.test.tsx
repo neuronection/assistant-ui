@@ -111,6 +111,65 @@ function renderSwitcher(
   return { ...result, onSelect, onSetDefault, onManage, onCreate, onDuplicate }
 }
 
+describe('PersonaAvatar asset rendering', () => {
+  const sha = 'b'.repeat(64)
+  const media = `/api/v1/personas/media/${sha}`
+
+  it('renders same-origin asset URLs and asset ids lazily with error fallback', () => {
+    const { container, rerender } = render(
+      <PersonaAvatar
+        persona={{ name: 'Ada Lovelace', avatarUrl: media }}
+      />,
+    )
+    const image = container.querySelector('img')!
+    expect(image).toHaveAttribute('src', media)
+    expect(image).toHaveAttribute('loading', 'lazy')
+    expect(image).toHaveAttribute('decoding', 'async')
+    fireEvent.error(image)
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.querySelector('[data-as="persona-avatar"]')).toHaveTextContent(
+      'A',
+    )
+
+    rerender(
+      <PersonaAvatar
+        persona={{
+          name: 'Ada Lovelace',
+          avatarAssetId: sha,
+          avatarThumbUrl: `${media}/thumb`,
+        }}
+      />,
+    )
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      `${media}/thumb`,
+    )
+
+    rerender(
+      <PersonaAvatar
+        persona={{ name: 'Ada Lovelace', avatarAssetId: sha }}
+      />,
+    )
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      `${media}/thumb`,
+    )
+
+    rerender(
+      <PersonaAvatar
+        persona={{
+          name: 'Ada Lovelace',
+          avatarUrl: `https://evil.example${media}`,
+        }}
+      />,
+    )
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.querySelector('[data-as="persona-avatar"]')).toHaveTextContent(
+      'A',
+    )
+  })
+})
+
 describe('PersonaSwitcher', () => {
   it('renders the current persona on a named trigger, closed', () => {
     renderSwitcher()

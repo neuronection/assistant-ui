@@ -83,6 +83,48 @@ function renderGrid(
   }
 }
 
+describe('PersonaCard asset rendering', () => {
+  const sha = 'c'.repeat(64)
+  const media = `/api/v1/personas/media/${sha}`
+
+  it('renders relative asset URLs for avatars and tag logos and rejects remote ones', () => {
+    const { container } = renderGrid({
+      personas: [
+        {
+          id: 'asset',
+          name: 'Asset persona',
+          scope: 'user',
+          avatarUrl: media,
+          tags: [
+            { label: 'Logo', imageUrl: `${media}/thumb` },
+            { label: 'Remote', imageUrl: 'https://evil.example/logo.png' },
+          ],
+        },
+      ],
+    })
+    const asset = container.querySelector('[data-persona-id="asset"]')!
+    const avatarImage = asset.querySelector(
+      '[data-as="persona-avatar"] img',
+    ) as HTMLImageElement
+    expect(avatarImage).toHaveAttribute('src', media)
+    expect(avatarImage).toHaveAttribute('loading', 'lazy')
+    expect(avatarImage).toHaveAttribute('decoding', 'async')
+    const tagImages = asset.querySelectorAll(
+      '[data-as="persona-tag-chip"] img',
+    )
+    expect(tagImages).toHaveLength(1)
+    expect(tagImages[0]).toHaveAttribute('src', `${media}/thumb`)
+    expect(asset).toHaveTextContent('Remote')
+    fireEvent.error(avatarImage)
+    expect(
+      asset.querySelector('[data-as="persona-avatar"] img'),
+    ).not.toBeInTheDocument()
+    expect(
+      asset.querySelector('[data-as="persona-avatar"]'),
+    ).toHaveTextContent('A')
+  })
+})
+
 describe('PersonaCardGrid', () => {
   it('renders avatar images with icon/letter fallback, tags, badges and meta', () => {
     const { container } = renderGrid()

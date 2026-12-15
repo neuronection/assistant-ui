@@ -26,11 +26,25 @@ import {
   PersonaTagEditor,
   encodeImageFile,
   isSafePersonaImageUrl,
+  isSafePersonaMediaUrl,
+  personaAvatarFromContract,
+  personaAvatarToContract,
+  personaMediaPath,
+  personaMediaSrc,
+  personaTagImageFromContract,
+  personaTagImageToContract,
   type PersonaTag,
 } from '../src/components/persona-fields'
 
 const avatarDataUrl = 'data:image/webp;base64,AAAA'
 const logoDataUrl = 'data:image/png;base64,BBBB'
+const assetId = 'a'.repeat(64)
+const mediaPath = `/api/v1/personas/media/${assetId}`
+
+async function acceptCrop() {
+  const apply = await screen.findByRole('button', { name: 'Use image' })
+  fireEvent.click(apply)
+}
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -75,6 +89,10 @@ describe('PersonaAvatarPicker', () => {
     expect(input).toHaveAttribute('accept', 'image/png,image/jpeg,image/webp')
     const file = new File(['avatar'], 'avatar.png', { type: 'image/png' })
     fireEvent.change(input, { target: { files: [file] } })
+    expect(
+      await screen.findByRole('dialog', { name: 'Crop image' }),
+    ).toBeInTheDocument()
+    await acceptCrop()
     await waitFor(() =>
       expect(onChange).toHaveBeenCalledWith(avatarDataUrl),
     )
@@ -128,6 +146,7 @@ describe('PersonaAvatarPicker', () => {
     )
     const png = new File(['x'], 'avatar.png', { type: 'image/png' })
     fireEvent.change(input, { target: { files: [png] } })
+    await acceptCrop()
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
         'Image is too large. Choose a smaller image.',
@@ -161,6 +180,7 @@ describe('PersonaAvatarPicker', () => {
         files: [new File(['x'], 'avatar.png', { type: 'image/png' })],
       },
     })
+    await acceptCrop()
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
     expect(await axe(errorContainer)).toHaveNoViolations()
   })
@@ -250,6 +270,7 @@ describe('PersonaTagEditor', () => {
     expect(input).toHaveAttribute('accept', 'image/png,image/jpeg,image/webp')
     const file = new File(['logo'], 'logo.png', { type: 'image/png' })
     fireEvent.change(input, { target: { files: [file] } })
+    await acceptCrop()
     await waitFor(() =>
       expect(onChange).toHaveBeenLastCalledWith([
         { label: 'Care', icon: '🩺', imageUrl: logoDataUrl },
@@ -285,6 +306,7 @@ describe('PersonaTagEditor', () => {
     fireEvent.change(input, {
       target: { files: [new File(['x'], 'logo.png', { type: 'image/png' })] },
     })
+    await acceptCrop()
     await waitFor(() =>
       expect(screen.getByRole('alert')).toHaveTextContent(
         'Logo image is too large. Choose a smaller image.',
@@ -330,6 +352,551 @@ describe('PersonaTagEditor', () => {
       </div>,
     )
     expect(await axe(container)).toHaveNoViolations()
+  })
+})
+
+describe('PersonaAvatarPicker async upload and assets', () => {
+  it('uploads through onUpload with progress and emits a media asset reference', async () => {
+    const onChange = vi.fn()
+    const onChangeAsset = vi.fn()
+    let resolveUpload: (value: { asset_id: string; url: string; thumb_url: string }) => void =
+      () => {}
+    let uploadContext:
+      | { kind: string; maxBytes: number; size: number }
+      | undefined
+    const onUpload = vi.fn(
+      (
+        _file: File,
+        context: {
+          kind: string
+          maxBytes: number
+          size: number
+          onProgress: (percent: number | null) => void
+        },
+      ) => {
+        uploadContext = context
+        context.onProgress(40)
+        return new Promise<{ asset_id: string; url: string; thumb_url: string }>(
+          (resolve) => {
+            resolveUpload = resolve
+          },
+        )
+      },
+    )
+    const { container } = render(
+      <PersonaAvatarPicker
+        value={null}
+        onChange={onChange}
+        onChangeAsset={onChangeAsset}
+        onUpload={onUpload}
+      />,
+    )
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    const file = new File(['avatar'], 'avatar.png', { type: 'image/png' })
+    fireEvent.change(input, { target: { files: [file] } })
+    await acceptCrop()
+    await waitFor(() => expect(onUpload).toHaveBeenCalled())
+    expect(uploadContext).toMatchObject({
+      kind: 'avatar',
+      maxBytes: 96 * 1024,
+    })
+    expect(onUpload.mock.calls[0]?.[0]).toBe(file)
+    expect(screen.getByRole('status')).toHaveTextContent('Uploading 40%…')
+    expect(
+      screen.getByRole('button', { name: 'Upload image' }),
+    ).toHaveAttribute('aria-busy', 'true')
+    expect(
+      screen.getByRole('button', { name: 'Upload image' }),
+    ).toBeDisabled()
+    resolveUpload({
+      asset_id: assetId,
+      url: `${mediaPath}/thumb`,
+      thumb_url: mediaPath,
+    })
+    await waitFor(() =>
+      expect(onChange).toHaveBeenCalledWith(`${mediaPath}/thumb`),
+    )
+    expect(onChangeAsset).toHaveBeenCalledWith({
+      asset_id: assetId,
+      url: `${mediaPath}/thumb`,
+      thumb_url: mediaPath,
+    })
+  })
+
+  it('accepts uploaded data-url results and falls back to local encode on upload failure', async () => {
+    const onChange = vi.fn()
+    const onUploadDataUrl = vi.fn().mockResolvedValue(avatarDataUrl)
+    const { container, unmount } = render(
+      <PersonaAvatarPicker
+        value={null}
+        onChange={onChange}
+        onUpload={onUploadDataUrl}
+      />,
+    )
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, {
+      target: {
+        files: [new File(['avatar'], 'avatar.png', { type: 'image/png' })],
+      },
+    })
+    await acceptCrop()
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(avatarDataUrl))
+    unmount()
+
+    const onChangeFallback = vi.fn()
+    const encode = vi.fn().mockResolvedValue(avatarDataUrl)
+    const onUploadFail = vi.fn().mockRejectedValue(new Error('network'))
+    const { container: fallbackContainer } = render(
+      <PersonaAvatarPicker
+        value={null}
+        onChange={onChangeFallback}
+        onUpload={onUploadFail}
+        encodeImageFile={encode}
+      />,
+    )
+    const fallbackInput = fallbackContainer.querySelector(
+      'input[type="file"]',
+    ) as HTMLInputElement
+    const fallbackFile = new File(['avatar'], 'avatar.png', {
+      type: 'image/png',
+    })
+    fireEvent.change(fallbackInput, { target: { files: [fallbackFile] } })
+    await acceptCrop()
+    await waitFor(() =>
+      expect(onChangeFallback).toHaveBeenCalledWith(avatarDataUrl),
+    )
+    expect(encode).toHaveBeenCalledWith(fallbackFile)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('surfaces the upload-failed label when fallback is disabled', async () => {
+    const onChange = vi.fn()
+    const onUpload = vi.fn().mockRejectedValue(new Error('network'))
+    const { container } = render(
+      <PersonaAvatarPicker
+        value={null}
+        onChange={onChange}
+        onUpload={onUpload}
+        fallbackToEncode={false}
+      />,
+    )
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, {
+      target: {
+        files: [new File(['avatar'], 'avatar.png', { type: 'image/png' })],
+      },
+    })
+    await acceptCrop()
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Could not upload that image. Try again.',
+      ),
+    )
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('accepts drag/drop and paste input and exposes capture on the file input', async () => {
+    const onChange = vi.fn()
+    const encode = vi.fn().mockResolvedValue(avatarDataUrl)
+    const { container, unmount } = render(
+      <PersonaAvatarPicker
+        value={null}
+        onChange={onChange}
+        encodeImageFile={encode}
+        capture="user"
+      />,
+    )
+    const root = container.querySelector(
+      '[data-as="persona-avatar-picker"]',
+    ) as HTMLElement
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    expect(input).toHaveAttribute('capture', 'user')
+    const dropFile = new File(['drop'], 'drop.png', { type: 'image/png' })
+    fireEvent.dragOver(root, {
+      dataTransfer: { files: [dropFile], dropEffect: 'none' },
+    })
+    expect(root).toHaveAttribute('data-dragging', 'true')
+    fireEvent.drop(root, { dataTransfer: { files: [dropFile] } })
+    expect(root).not.toHaveAttribute('data-dragging')
+    await screen.findByRole('dialog', { name: 'Crop image' })
+    await acceptCrop()
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(avatarDataUrl))
+    unmount()
+
+    const onChangePaste = vi.fn()
+    const encodePaste = vi.fn().mockResolvedValue(avatarDataUrl)
+    const { container: pasteContainer } = render(
+      <PersonaAvatarPicker
+        value={null}
+        onChange={onChangePaste}
+        encodeImageFile={encodePaste}
+      />,
+    )
+    const pasteRoot = pasteContainer.querySelector(
+      '[data-as="persona-avatar-picker"]',
+    ) as HTMLElement
+    const pasteFile = new File(['paste'], 'paste.png', { type: 'image/png' })
+    fireEvent.paste(pasteRoot, {
+      clipboardData: {
+        items: [
+          {
+            kind: 'file',
+            type: 'image/png',
+            getAsFile: () => pasteFile,
+          },
+        ],
+      },
+    })
+    await screen.findByRole('dialog', { name: 'Crop image' })
+    await acceptCrop()
+    await waitFor(() =>
+      expect(onChangePaste).toHaveBeenCalledWith(avatarDataUrl),
+    )
+    expect(onChangePaste).toHaveBeenCalledTimes(1)
+  })
+
+  it('supports keyboard crop zoom/pan, cancel and axe-clean dialog markup', async () => {
+    const onChange = vi.fn()
+    const { container } = render(
+      <PersonaAvatarPicker value={null} onChange={onChange} />,
+    )
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, {
+      target: {
+        files: [new File(['avatar'], 'avatar.png', { type: 'image/png' })],
+      },
+    })
+    await screen.findByRole('dialog', { name: 'Crop image' })
+    expect(await axe(document.body)).toHaveNoViolations()
+    const slider = screen.getByRole('slider', { name: 'Zoom' })
+    expect(slider).toHaveAttribute('min', '1')
+    expect(slider).toHaveAttribute('max', '3')
+    const area = screen.getByRole('group', { name: /Crop preview/ })
+    expect(area).toHaveAttribute('data-zoom', '1.00')
+    area.focus()
+    fireEvent.keyDown(area, { key: 'ArrowRight' })
+    expect(area).toHaveAttribute('data-offset-x', '0.05')
+    fireEvent.keyDown(area, { key: 'ArrowDown' })
+    expect(area).toHaveAttribute('data-offset-y', '0.05')
+    fireEvent.keyDown(area, { key: '+' })
+    expect(area).toHaveAttribute('data-zoom', '1.10')
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    expect(area).toHaveAttribute('data-zoom', '1.20')
+    fireEvent.click(screen.getByRole('button', { name: 'Reset crop' }))
+    expect(area).toHaveAttribute('data-zoom', '1.00')
+    expect(area).toHaveAttribute('data-offset-x', '0.00')
+    expect(
+      screen.getByRole('button', { name: 'Use image' }).className,
+    ).toContain('motion-reduce:transition-none')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('renders validated asset URLs and object asset values and rejects remote or SVG URLs', () => {
+    const onChange = vi.fn()
+    const { container, rerender } = render(
+      <PersonaAvatarPicker value={mediaPath} onChange={onChange} />,
+    )
+    expect(container.querySelector('img')).toHaveAttribute('src', mediaPath)
+    rerender(
+      <PersonaAvatarPicker
+        value={`${window.location.origin}${mediaPath}/thumb`}
+        onChange={onChange}
+      />,
+    )
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      `${mediaPath}/thumb`,
+    )
+    rerender(
+      <PersonaAvatarPicker
+        value={{ asset_id: assetId, url: mediaPath }}
+        onChange={onChange}
+      />,
+    )
+    expect(container.querySelector('img')).toHaveAttribute('src', mediaPath)
+    rerender(
+      <PersonaAvatarPicker
+        value={{ asset_id: assetId }}
+        onChange={onChange}
+      />,
+    )
+    expect(container.querySelector('img')).toHaveAttribute('src', mediaPath)
+    rerender(
+      <PersonaAvatarPicker
+        value="https://evil.example/api/v1/personas/media/aaaa"
+        onChange={onChange}
+      />,
+    )
+    expect(container.querySelector('img')).toBeNull()
+    rerender(
+      <PersonaAvatarPicker
+        value={`${window.location.origin}/api/v1/personas/media/${assetId}?x=1`}
+        onChange={onChange}
+      />,
+    )
+    expect(container.querySelector('img')).toBeNull()
+    rerender(
+      <PersonaAvatarPicker
+        value="javascript:alert(1)"
+        onChange={onChange}
+      />,
+    )
+    expect(container.querySelector('img')).toBeNull()
+    rerender(
+      <PersonaAvatarPicker
+        value="data:image/svg+xml;base64,AAAA"
+        onChange={onChange}
+      />,
+    )
+    expect(container.querySelector('img')).toBeNull()
+  })
+
+  it('supports assetId/thumbUrl props and clears both callbacks on remove', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const onChangeAsset = vi.fn()
+    const { container } = render(
+      <PersonaAvatarPicker
+        value={null}
+        assetId={assetId}
+        thumbUrl={`${mediaPath}/thumb`}
+        onChange={onChange}
+        onChangeAsset={onChangeAsset}
+      />,
+    )
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      `${mediaPath}/thumb`,
+    )
+    await user.click(screen.getByRole('button', { name: 'Remove' }))
+    expect(onChange).toHaveBeenLastCalledWith(null)
+    expect(onChangeAsset).toHaveBeenLastCalledWith(null)
+  })
+})
+
+describe('PersonaTagEditor async upload and assets', () => {
+  it('uploads a tag logo through onUpload and resets asset fields on remove', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const onUpload = vi.fn().mockResolvedValue({
+      asset_id: assetId,
+      url: mediaPath,
+    })
+    const { container } = render(
+      <PersonaTagEditor
+        tags={[{ label: 'Care', icon: '🩺' }]}
+        onChange={onChange}
+        onUpload={onUpload}
+      />,
+    )
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(input, {
+      target: {
+        files: [new File(['logo'], 'logo.png', { type: 'image/png' })],
+      },
+    })
+    await acceptCrop()
+    await waitFor(() =>
+      expect(onChange).toHaveBeenLastCalledWith([
+        {
+          label: 'Care',
+          icon: '🩺',
+          imageUrl: mediaPath,
+          assetId,
+          url: mediaPath,
+        },
+      ]),
+    )
+    expect(onUpload.mock.calls[0]?.[1]).toMatchObject({
+      kind: 'tag',
+      maxBytes: 32 * 1024,
+    })
+    await user.click(
+      screen.getByRole('button', { name: 'Remove logo for Care' }),
+    )
+    expect(onChange).toHaveBeenLastCalledWith([
+      { label: 'Care', icon: '🩺' },
+    ])
+  })
+
+  it('renders tag asset URLs and falls back to the icon when a logo fails', () => {
+    const { container, rerender } = render(
+      <PersonaTagChip
+        tag={{ label: 'Care', icon: '🩺', imageUrl: mediaPath }}
+      />,
+    )
+    const image = container.querySelector('img')
+    expect(image).toHaveAttribute('src', mediaPath)
+    fireEvent.error(image!)
+    expect(container.querySelector('img')).toBeNull()
+    expect(container).toHaveTextContent('🩺')
+    rerender(
+      <PersonaTagChip
+        tag={{
+          label: 'Care',
+          icon: '🩺',
+          imageUrl: 'https://evil.example/logo.png',
+        }}
+      />,
+    )
+    expect(container.querySelector('img')).toBeNull()
+    expect(container).toHaveTextContent('🩺')
+    rerender(
+      <PersonaTagChip
+        tag={{ label: 'Care', icon: '🩺', assetId }}
+      />,
+    )
+    expect(container.querySelector('img')).toHaveAttribute(
+      'src',
+      `${mediaPath}/thumb`,
+    )
+  })
+
+  it('accepts a dropped logo with crop preview and regenerates disabled/removable state', async () => {
+    const onChange = vi.fn()
+    const encode = vi.fn().mockResolvedValue(logoDataUrl)
+    const { container } = render(
+      <PersonaTagEditor
+        tags={[{ label: 'Care' }]}
+        onChange={onChange}
+        encodeImageFile={encode}
+      />,
+    )
+    const row = container.querySelector('[data-as="persona-tag-row"]') as HTMLElement
+    const file = new File(['logo'], 'logo.png', { type: 'image/png' })
+    fireEvent.dragOver(row, { dataTransfer: { files: [file] } })
+    expect(row).toHaveAttribute('data-dragging', 'true')
+    fireEvent.drop(row, { dataTransfer: { files: [file] } })
+    await acceptCrop()
+    await waitFor(() =>
+      expect(onChange).toHaveBeenLastCalledWith([
+        { label: 'Care', imageUrl: logoDataUrl },
+      ]),
+    )
+  })
+
+  it('accepts tag paste input and upload failure label', async () => {
+    const onChange = vi.fn()
+    const onUpload = vi.fn().mockRejectedValue(new Error('down'))
+    const { container } = render(
+      <PersonaTagEditor
+        tags={[{ label: 'Care' }]}
+        onChange={onChange}
+        onUpload={onUpload}
+        fallbackToEncode={false}
+      />,
+    )
+    const row = container.querySelector('[data-as="persona-tag-row"]') as HTMLElement
+    const file = new File(['logo'], 'logo.png', { type: 'image/png' })
+    fireEvent.paste(row, {
+      clipboardData: {
+        items: [{ kind: 'file', type: 'image/png', getAsFile: () => file }],
+      },
+    })
+    await acceptCrop()
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Could not upload that image. Try again.',
+      ),
+    )
+    expect(onChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('persona media contract helpers', () => {
+  it('validates same-origin media paths and rejects remote or malformed URLs', () => {
+    expect(personaMediaPath(assetId)).toBe(mediaPath)
+    expect(personaMediaPath(assetId, true)).toBe(`${mediaPath}/thumb`)
+    expect(personaMediaPath('short')).toBeUndefined()
+    expect(isSafePersonaMediaUrl(mediaPath)).toBe(true)
+    expect(isSafePersonaMediaUrl(`${mediaPath}/thumb`)).toBe(true)
+    expect(
+      isSafePersonaMediaUrl(`${window.location.origin}${mediaPath}`),
+    ).toBe(true)
+    expect(
+      isSafePersonaMediaUrl(`https://evil.example${mediaPath}`),
+    ).toBe(false)
+    expect(isSafePersonaMediaUrl(`//evil.example${mediaPath}`)).toBe(false)
+    expect(isSafePersonaMediaUrl(`${mediaPath}?v=1`)).toBe(false)
+    expect(isSafePersonaMediaUrl(`${mediaPath}/other`)).toBe(false)
+    expect(isSafePersonaMediaUrl('javascript:alert(1)')).toBe(false)
+    expect(isSafePersonaMediaUrl('data:image/png;base64,AAAA')).toBe(false)
+  })
+
+  it('maps avatar values to and from the contract shape', () => {
+    expect(personaAvatarToContract(avatarDataUrl)).toEqual({
+      data_url: avatarDataUrl,
+    })
+    expect(personaAvatarToContract(mediaPath)).toEqual({
+      asset_id: assetId,
+      url: mediaPath,
+    })
+    expect(
+      personaAvatarToContract(`${window.location.origin}${mediaPath}/thumb`),
+    ).toEqual({ asset_id: assetId, url: `${mediaPath}/thumb` })
+    expect(personaAvatarToContract({ asset_id: assetId, url: mediaPath }))
+      .toEqual({ asset_id: assetId, url: mediaPath })
+    expect(
+      personaAvatarToContract('https://evil.example/a.png'),
+    ).toBeNull()
+    expect(
+      personaAvatarFromContract({ asset_id: assetId, url: mediaPath }),
+    ).toMatchObject({ asset_id: assetId, url: mediaPath })
+    expect(personaAvatarFromContract({ data_url: avatarDataUrl })).toBe(
+      avatarDataUrl,
+    )
+    expect(
+      personaAvatarFromContract({
+        data_url: 'https://evil.example/a.png',
+      }),
+    ).toBeNull()
+    expect(personaMediaSrc({ asset_id: assetId })).toBe(mediaPath)
+    expect(
+      personaMediaSrc({
+        asset_id: assetId,
+        url: mediaPath,
+        thumb_url: `${mediaPath}/thumb`,
+      }),
+    ).toBe(mediaPath)
+    expect(
+      personaMediaSrc(
+        {
+          asset_id: assetId,
+          url: mediaPath,
+          thumb_url: `${mediaPath}/thumb`,
+        },
+        { thumb: true },
+      ),
+    ).toBe(`${mediaPath}/thumb`)
+  })
+
+  it('maps tag image values to and from the contract shape', () => {
+    expect(
+      personaTagImageToContract({ imageUrl: logoDataUrl }),
+    ).toEqual({ image_url: logoDataUrl })
+    expect(
+      personaTagImageToContract({
+        imageUrl: mediaPath,
+        assetId,
+        url: mediaPath,
+      }),
+    ).toEqual({ asset_id: assetId, url: mediaPath })
+    expect(
+      personaTagImageToContract({ assetId }),
+    ).toEqual({ asset_id: assetId, url: mediaPath })
+    expect(
+      personaTagImageToContract({
+        imageUrl: 'https://evil.example/logo.png',
+      }),
+    ).toBeNull()
+    expect(
+      personaTagImageFromContract({ asset_id: assetId, url: mediaPath }),
+    ).toMatchObject({ asset_id: assetId, url: mediaPath })
+    expect(
+      personaTagImageFromContract({ image_url: logoDataUrl }),
+    ).toBe(logoDataUrl)
   })
 })
 
