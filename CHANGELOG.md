@@ -1,5 +1,11 @@
 # @neuronection/assistant-ui
 
+## 0.99.2
+
+### Patch Changes
+
+- [#204](https://github.com/neuronection/assistant-ui/pull/204) [`f63c200`](https://github.com/neuronection/assistant-ui/commit/f63c200074b159317f2b0775c1be6ee01b167734) Thanks [@constLiakos](https://github.com/constLiakos)! - PersonaSwitcher: focus the collapsed search toggle (or open search input) synchronously when the picker popover opens, so nested modal/drawer focus scopes do not return focus to the trigger.
+
 ## 0.99.1
 
 ### Patch Changes
