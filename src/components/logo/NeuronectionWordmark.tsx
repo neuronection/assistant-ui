@@ -6,6 +6,7 @@ export interface NeuronectionWordmarkProps extends LogoProps {
   mono?: boolean
 }
 
+// Approved brand-kit vector: neuronection/logos/neuronection-wordmark.svg.
 const RATIO = 1231.2 / 145.6
 
 export const NeuronectionWordmark = React.forwardRef<SVGSVGElement, NeuronectionWordmarkProps>(function NeuronectionWordmark(

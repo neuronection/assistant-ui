@@ -209,9 +209,12 @@ behavior and focus restoration are listed **only where asserted**.
 
 - `Portal`, `ThemeScope`, `cn` — rendering/theming primitives (`ThemeScope`
   is axe-checked).
-- `Logo` (`NeuronectionMark`, `NeuronectionWordmark`, app marks) — inline
-  SVGs; `aria-hidden` by default, `title` exposes an accessible name
-  (asserted).
+- `Logo` (`NeuronectionMark`, `NeuronectionWordmark`, app marks) — inline,
+  self-contained SVGs; `aria-hidden` and `focusable="false"` by default,
+  `title` exposes an accessible name (asserted). Product marks use one
+  approved artwork for both `theme` values while `data-as-theme` still
+  reflects the prop; the wordmark uses approved light/dark ink (`mono` =
+  `currentColor`).
 - `About*` (`AboutPanel`, `AboutCard`, `AboutLinkList`, `AboutNote`,
   `AboutFooterLine`, `FamilyBadge`, `TechChips`, `SponsorCard`) —
   presentational composition; link rows are real `<a>`s and copy rows are
