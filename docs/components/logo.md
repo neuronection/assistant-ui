@@ -1,19 +1,26 @@
 # Logo
 
-Family brand marks and wordmarks as inline SVGs: `NeuronectionMark`,
-`NeuronectionWordmark` (+ `mono`), and per-app marks `CareerMark`,
-`StudyMark`, `HealthMark`, `DesktopMark`. `useLogoId` is exported for
-building unique SVG ids in app-drawn marks.
+Family brand marks and wordmarks rendered as inline `<svg>` wrappers with
+approved matte 3D PNG renders embedded as base64 data URIs — no exposed SVG
+vector path artwork: `NeuronectionMark`, `NeuronectionWordmark` (+ `mono`),
+and per-app marks `CareerMark`, `StudyMark`, `HealthMark`, `DesktopMark`.
+`useLogoId` is exported for building unique SVG ids in app-drawn marks (and
+namespaces the `mono` wordmark alpha mask).
 
 The embedded artwork comes from the approved Neuronection brand kit:
-`CareerMark` ← `career-assistant/web/favicon.svg`, `StudyMark` ←
-`study-assistant/web/favicon.svg`, `HealthMark` ←
-`health-assistant/web/favicon.svg`, `DesktopMark` ←
-`desktop-assistant/web/favicon.svg`, `NeuronectionMark` ←
-`neuronection/logos/neuronection.svg` (light) /
-`neuronection-dark.svg` (dark), and `NeuronectionWordmark` ←
-`neuronection/logos/neuronection-wordmark.svg`. Product marks use the single
-approved small-size vector for both theme surfaces.
+`CareerMark` ← `career-assistant/logos/career-512.png`, `StudyMark` ←
+`study-assistant/logos/study-512.png`, `HealthMark` ←
+`health-assistant/logos/health-512.png`, `DesktopMark` ←
+`desktop-assistant/logos/square-512.png`, `NeuronectionMark` ←
+`neuronection/logos/neuronection.png` (light) /
+`neuronection/logos/neuronection-dark.png` (dark), and
+`NeuronectionWordmark` ← `neuronection/logos/neuronection-wordmark.png`
+(light) / `neuronection/logos/neuronection-wordmark-dark.png` (dark).
+Product marks use one approved matte render for both theme surfaces. The
+embedded renders are optimized RGBA PNGs: product marks 128×128
+(`viewBox="0 0 128 128"`), `NeuronectionMark` 128×118
+(`viewBox="0 0 128 118"`), and `NeuronectionWordmark` 616×73
+(`viewBox="0 0 616 73"`).
 
 ## import
 
@@ -37,18 +44,20 @@ All marks accept `LogoProps` (extends SVG props minus `children`):
 | prop | type | default | notes |
 |---|---|---|---|
 | `size` | `number \| string` | `32` (marks) / `20` (wordmark) | width & height unless overridden |
-| `theme` | `'light' \| 'dark'` | `'light'` | sets `data-as-theme`; product marks share one approved artwork, `NeuronectionMark` picks the light/dark kit artwork, and `NeuronectionWordmark` uses `#055F9C` (light) / `#2BA0EE` (dark) |
+| `theme` | `'light' \| 'dark'` | `'light'` | sets `data-as-theme`; product marks share one approved matte render, `NeuronectionMark` picks the light/dark kit PNG, and `NeuronectionWordmark` uses the approved light/dark PNG renders |
 | `title` | `string` | — | accessible `<title>` inside the SVG |
-| `width` / `height` | `number \| string` | `size` | override the square box |
+| `width` / `height` | `number \| string` | `size` | override the box (the SVG wrapper keeps its viewBox) |
 | `className` / …svg props | — | — | merged/passed through |
 
 `NeuronectionWordmark` adds `mono?: boolean` (default `false`) for the
-single-color `currentColor` variant.
+single-color `currentColor` variant, rendered by masking a `currentColor`
+rect through the approved PNG's alpha channel.
 
 ## controlled contract
 
-None — static SVGs. `HealthMark` namespaces its spectrum gradient id per
-instance with `useLogoId` so several marks can share a page.
+None — static embedded PNG data URIs inside SVG wrappers. The `mono` wordmark
+namespaces its alpha-mask id per instance with `useLogoId` so several marks
+can share a page; the marks expose no gradient defs or vector path ids.
 
 ## labels & i18n
 
