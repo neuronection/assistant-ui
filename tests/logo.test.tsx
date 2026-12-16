@@ -1,3 +1,4 @@
+import { createRef } from 'react'
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { axe } from 'jest-axe'
@@ -7,13 +8,21 @@ import { HealthMark } from '../src/components/logo/HealthMark'
 import { StudyMark } from '../src/components/logo/StudyMark'
 import { NeuronectionMark } from '../src/components/logo/NeuronectionMark'
 import { NeuronectionWordmark } from '../src/components/logo/NeuronectionWordmark'
+import {
+  NEURONECTION_MARK_DARK_PNG,
+  NEURONECTION_MARK_LIGHT_PNG,
+  NEURONECTION_WORDMARK_DARK_PNG,
+  NEURONECTION_WORDMARK_LIGHT_PNG,
+} from '../src/components/logo/artwork'
+
+const PNG_DATA_URI = /^data:image\/png;base64,iVBOR/
 
 const marks = [
-  ['career', CareerMark, '3 3 122 122'],
-  ['desktop', DesktopMark, '0 0 32 32'],
-  ['health', HealthMark, '0 0 32 32'],
-  ['study', StudyMark, '0 0 128 128'],
-  ['neuronection', NeuronectionMark, '0 0 217 200'],
+  ['career', CareerMark, '0 0 128 128', 128, 128],
+  ['desktop', DesktopMark, '0 0 128 128', 128, 128],
+  ['health', HealthMark, '0 0 128 128', 128, 128],
+  ['study', StudyMark, '0 0 128 128', 128, 128],
+  ['neuronection', NeuronectionMark, '0 0 128 118', 128, 118],
 ] as const
 
 const productMarks = [
@@ -56,72 +65,82 @@ describe('logo marks', () => {
     expect(container.querySelector('svg')).toHaveAttribute('viewBox', viewBox)
   })
 
+  it.each(marks)(
+    '%s mark embeds an approved PNG render with no vector artwork',
+    (logo, Mark, viewBox, imageWidth, imageHeight) => {
+      const { container } = render(<Mark />)
+      const svg = container.querySelector('svg') as SVGSVGElement
+      expect(svg).toHaveAttribute('viewBox', viewBox)
+      expect(svg.querySelectorAll('path')).toHaveLength(0)
+      expect(svg.querySelector('[d]')).toBeNull()
+      expect(svg.querySelector('[fill]')).toBeNull()
+      expect(svg.querySelector('[stroke]')).toBeNull()
+      expect(svg.querySelector('defs')).toBeNull()
+      expect(svg.querySelector('linearGradient')).toBeNull()
+      expect(svg.querySelector('radialGradient')).toBeNull()
+      expect(svg.querySelectorAll('[id]')).toHaveLength(0)
+      const image = svg.querySelector('image') as SVGImageElement
+      expect(image).not.toBeNull()
+      expect(image.getAttribute('href')).toMatch(PNG_DATA_URI)
+      expect(image).toHaveAttribute('width', String(imageWidth))
+      expect(image).toHaveAttribute('height', String(imageHeight))
+    },
+  )
+
   it.each(productMarks)('%s mark uses one approved artwork across themes', (logo, Mark) => {
     const light = render(<Mark theme="light" />).container.querySelector('svg') as SVGSVGElement
     const dark = render(<Mark theme="dark" />).container.querySelector('svg') as SVGSVGElement
     expect(light).toHaveAttribute('data-as-theme', 'light')
     expect(dark).toHaveAttribute('data-as-theme', 'dark')
-    const normalize = (svg: SVGSVGElement) =>
-      svg.innerHTML
-        .replace(/id="[^"]*"/g, 'id=""')
-        .replace(/url\(#[^)]*\)/g, 'url(#)')
-    expect(normalize(light)).toBe(normalize(dark))
+    const lightHref = light.querySelector('image')?.getAttribute('href')
+    const darkHref = dark.querySelector('image')?.getAttribute('href')
+    expect(lightHref).toMatch(PNG_DATA_URI)
+    expect(darkHref).toBe(lightHref)
   })
 
-  it('renders the approved brand-kit artwork for each product mark', () => {
-    const career = render(<CareerMark />).container
-    expect(career.querySelectorAll('path')).toHaveLength(9)
-    expect(career.querySelector('path[fill="#ffebbf"]')).not.toBeNull()
-    expect(career.querySelector('path[fill="#23a88e"]')).not.toBeNull()
-
-    const study = render(<StudyMark />).container
-    expect(study.querySelector('rect[fill="#375978"]')).not.toBeNull()
-    expect(study.querySelector('rect[fill="#62d6e5"]')).not.toBeNull()
-    expect(study.querySelector('path[fill="#afc9d9"]')).not.toBeNull()
-    expect(study.querySelector('g[transform="translate(93.9042 34.52) scale(.0678)"]')).not.toBeNull()
-
-    const health = render(<HealthMark />).container
-    expect(health.querySelector('rect[fill="#3a7cd7"]')).not.toBeNull()
-    expect(health.querySelector('rect[fill="#142e50"]')).not.toBeNull()
-    expect(health.querySelector('stop[stop-color="#34d399"]')).not.toBeNull()
-    expect(health.querySelector('stop[stop-color="#a37aff"]')).not.toBeNull()
-
-    const desktop = render(<DesktopMark />).container
-    expect(desktop.querySelector('path[fill="#29497c"]')).not.toBeNull()
-    expect(desktop.querySelector('path[fill="#507fbe"]')).not.toBeNull()
-    expect(desktop.querySelector('rect[stroke="#90d5fe"]')).not.toBeNull()
+  it('renders the approved Neuronection light and dark PNG variants', () => {
+    const light = render(<NeuronectionMark theme="light" />).container.querySelector('svg') as SVGSVGElement
+    const dark = render(<NeuronectionMark theme="dark" />).container.querySelector('svg') as SVGSVGElement
+    expect(light).toHaveAttribute('data-as-theme', 'light')
+    expect(dark).toHaveAttribute('data-as-theme', 'dark')
+    expect(light.querySelector('image')).toHaveAttribute('href', NEURONECTION_MARK_LIGHT_PNG)
+    expect(dark.querySelector('image')).toHaveAttribute('href', NEURONECTION_MARK_DARK_PNG)
+    expect(light.querySelector('image')?.getAttribute('href')).not.toBe(
+      dark.querySelector('image')?.getAttribute('href'),
+    )
   })
 
-  it('renders the approved Neuronection light and dark artwork variants', () => {
-    const light = render(<NeuronectionMark theme="light" />).container
-    expect(light.querySelectorAll('path')).toHaveLength(24)
-    expect(light.querySelector('path')).toHaveAttribute('fill', '#055F9C')
-
-    const dark = render(<NeuronectionMark theme="dark" />).container
-    expect(dark.querySelectorAll('path')).toHaveLength(24)
-    expect(dark.querySelector('path')).toHaveAttribute('fill', '#85c6f1')
-  })
-
-  it('namespaces the HealthMark gradient id per instance', () => {
+  it('renders gradient-free HealthMark instances without shared ids', () => {
     const { container } = render(
       <>
         <HealthMark />
         <HealthMark />
       </>,
     )
-    const ids = [...container.querySelectorAll('[id]')].map((el) => el.id)
-    expect(ids).toHaveLength(2)
-    expect(new Set(ids).size).toBe(ids.length)
-    const strokes = [...container.querySelectorAll('path')]
-      .map((path) => path.getAttribute('stroke'))
-      .filter((stroke): stroke is string => Boolean(stroke))
-    expect(strokes).toHaveLength(2)
-    for (const stroke of strokes) {
-      expect(ids).toContain(stroke.slice('url(#'.length, -1))
+    const svgs = [...container.querySelectorAll('svg')]
+    expect(svgs).toHaveLength(2)
+    expect(container.querySelectorAll('[id]')).toHaveLength(0)
+    expect(container.querySelector('defs')).toBeNull()
+    expect(container.querySelector('linearGradient')).toBeNull()
+    expect(container.querySelectorAll('path')).toHaveLength(0)
+    for (const svg of svgs) {
+      expect(svg.querySelector('image')?.getAttribute('href')).toMatch(PNG_DATA_URI)
     }
   })
 
-  it('renders self-contained SVGs with no scripts or remote references', () => {
+  it.each(marks)('%s mark forwards its ref and passes width/height/className through', (logo, Mark) => {
+    const ref = createRef<SVGSVGElement>()
+    const { container } = render(
+      <Mark ref={ref} width={44} height={36} className="extra" />,
+    )
+    const svg = container.querySelector('svg') as SVGSVGElement
+    expect(ref.current).toBe(svg)
+    expect(svg).toHaveAttribute('width', '44')
+    expect(svg).toHaveAttribute('height', '36')
+    expect(svg).toHaveClass('block', 'shrink-0', 'extra')
+  })
+
+  it('renders self-contained SVGs with embedded PNGs and no remote references', () => {
     const { container } = render(
       <>
         <NeuronectionMark />
@@ -130,15 +149,21 @@ describe('logo marks', () => {
         <HealthMark />
         <DesktopMark />
         <NeuronectionWordmark />
+        <NeuronectionWordmark mono />
       </>,
     )
     const svgs = [...container.querySelectorAll('svg')]
-    expect(svgs).toHaveLength(6)
+    expect(svgs).toHaveLength(7)
     for (const svg of svgs) {
       expect(svg.querySelector('script')).toBeNull()
-      expect(svg.querySelector('image')).toBeNull()
       expect(svg.querySelector('foreignObject')).toBeNull()
-      expect(svg.querySelector('[href]')).toBeNull()
+      expect(svg.querySelectorAll('path')).toHaveLength(0)
+      expect(svg.querySelector('image')).not.toBeNull()
+      const hrefs = [...svg.querySelectorAll('[href]')].map((el) => el.getAttribute('href') ?? '')
+      expect(hrefs.length).toBeGreaterThan(0)
+      for (const href of hrefs) {
+        expect(href).toMatch(PNG_DATA_URI)
+      }
       expect(svg.outerHTML).not.toMatch(/https?:\/\//)
       expect(svg.outerHTML).not.toMatch(/javascript:/i)
     }
@@ -153,6 +178,7 @@ describe('logo marks', () => {
         <HealthMark />
         <DesktopMark />
         <NeuronectionWordmark />
+        <NeuronectionWordmark mono />
       </>,
     )
     expect(await axe(container)).toHaveNoViolations()
@@ -164,17 +190,64 @@ describe('NeuronectionWordmark', () => {
     const { container } = render(<NeuronectionWordmark size={20} />)
     const svg = container.querySelector('svg') as SVGSVGElement
     expect(svg).toHaveAttribute('data-as-logo', 'neuronection-wordmark')
-    expect(svg).toHaveAttribute('viewBox', '14 -142.8 1231.2 145.6')
+    expect(svg).toHaveAttribute('viewBox', '0 0 616 73')
     expect(svg).toHaveAttribute('height', '20')
-    expect(Number(svg.getAttribute('width'))).toBeGreaterThan(20)
+    expect(Number(svg.getAttribute('width'))).toBeCloseTo(20 * (616 / 73))
   })
 
-  it('uses brand ink per theme and currentColor when mono', () => {
-    const { container } = render(<NeuronectionWordmark />)
-    expect(container.querySelector('path')).toHaveAttribute('fill', '#055F9C')
-    const dark = render(<NeuronectionWordmark theme="dark" />)
-    expect(dark.container.querySelector('path')).toHaveAttribute('fill', '#2BA0EE')
-    const mono = render(<NeuronectionWordmark mono />)
-    expect(mono.container.querySelector('path')).toHaveAttribute('fill', 'currentColor')
+  it('is decorative by default and exposes an accessible name via title', () => {
+    const hidden = render(<NeuronectionWordmark />).container.querySelector('svg') as SVGSVGElement
+    expect(hidden).toHaveAttribute('aria-hidden', 'true')
+    expect(hidden).toHaveAttribute('focusable', 'false')
+    render(<NeuronectionWordmark title="Neuronection" />)
+    expect(screen.getByRole('img', { name: 'Neuronection' })).toBeInTheDocument()
+  })
+
+  it('uses approved PNG artwork per theme and currentColor when mono', () => {
+    const light = render(<NeuronectionWordmark />).container.querySelector('svg') as SVGSVGElement
+    expect(light.querySelector('image')).toHaveAttribute('href', NEURONECTION_WORDMARK_LIGHT_PNG)
+    expect(light.querySelector('path')).toBeNull()
+    expect(light.querySelector('defs')).toBeNull()
+    expect(light.querySelector('rect')).toBeNull()
+    const dark = render(<NeuronectionWordmark theme="dark" />).container.querySelector('svg') as SVGSVGElement
+    expect(dark.querySelector('image')).toHaveAttribute('href', NEURONECTION_WORDMARK_DARK_PNG)
+    const mono = render(<NeuronectionWordmark mono />).container.querySelector('svg') as SVGSVGElement
+    expect(mono.querySelector('path')).toBeNull()
+    expect(mono.querySelector('rect')).toHaveAttribute('fill', 'currentColor')
+    expect(mono.querySelector('mask')).toHaveAttribute('mask-type', 'alpha')
+    expect(mono.querySelector('mask image')).toHaveAttribute('href', NEURONECTION_WORDMARK_LIGHT_PNG)
+  })
+
+  it('namespaces the mono alpha-mask id per instance', () => {
+    const { container } = render(
+      <>
+        <NeuronectionWordmark mono />
+        <NeuronectionWordmark mono />
+      </>,
+    )
+    const masks = [...container.querySelectorAll('mask')]
+    expect(masks).toHaveLength(2)
+    const ids = masks.map((mask) => mask.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(ids.every((id) => id.length > 0 && !id.includes(':'))).toBe(true)
+    const rects = [...container.querySelectorAll('rect')]
+    expect(rects).toHaveLength(2)
+    for (const [index, rect] of rects.entries()) {
+      expect(rect).toHaveAttribute('fill', 'currentColor')
+      expect(rect).toHaveAttribute('mask', `url(#${ids[index]})`)
+    }
+    expect(container.querySelectorAll('path')).toHaveLength(0)
+  })
+
+  it('forwards its ref and passes width/height/className through', () => {
+    const ref = createRef<SVGSVGElement>()
+    const { container } = render(
+      <NeuronectionWordmark ref={ref} width={220} height={26} className="extra" />,
+    )
+    const svg = container.querySelector('svg') as SVGSVGElement
+    expect(ref.current).toBe(svg)
+    expect(svg).toHaveAttribute('width', '220')
+    expect(svg).toHaveAttribute('height', '26')
+    expect(svg).toHaveClass('block', 'shrink-0', 'extra')
   })
 })

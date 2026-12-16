@@ -1,22 +1,9 @@
 import * as React from 'react'
 import { cn } from '../../lib/utils'
+import { CAREER_MARK_PNG } from './artwork'
 import { type LogoProps } from './Logo'
 
-// Approved brand-kit vector (career-assistant/web/favicon.svg).
-const Art = () => (
-  <>
-    <path fill="#ffebbf" d="M6.0 38.569Q6.0 25.185 19.385 25.185H51.508V75.154Q51.508 78.723 55.969 76.046C76.492 63.554 76.492 103.708 55.969 92.108Q51.508 89.431 51.508 93.892V107.277H19.385Q6.0 107.277 6.0 93.892V38.569Z" />
-    <path fill="#14655d" d="M72.923 39.462V26.077Q72.923 20.723 78.277 20.723H98.8Q104.154 20.723 104.154 26.077V39.462H98.8V26.077H78.277V39.462H72.923Z" />
-    <path fill="#14655d" d="M55.077 72.477C80.954 57.308 80.954 110.846 55.077 95.677V107.277H108.615Q122.0 107.277 122.0 93.892V44.815Q122.0 32.323 109.508 32.323H55.077V72.477Z" />
-    <path fill="#23a88e" d="M55.077 59.092 88.538 67.123 122.0 59.092V44.815Q122.0 32.323 109.508 32.323H55.077V59.092Z" />
-    <path fill="#ffb648" d="M85.862 58.2H91.215Q94.785 58.2 94.785 61.769V70.692Q94.785 74.262 91.215 74.262H85.862Q82.292 74.262 82.292 70.692V61.769Q82.292 58.2 85.862 58.2Z" />
-    <path fill="#23a88e" d="M19.385 43.923C19.385 38.995 23.38 35.0 28.308 35.0C33.236 35.0 37.231 38.995 37.231 43.923C37.231 48.851 33.236 52.846 28.308 52.846C23.38 52.846 19.385 48.851 19.385 43.923Z" />
-    <path fill="#23a88e" d="M14.031 68.908Q14.031 56.415 28.308 56.415Q42.585 56.415 42.585 68.908Q42.585 71.585 39.908 71.585H16.708Q14.031 71.585 14.031 68.908Z" />
-    <path fill="#ffb648" d="M17.6 78.723H40.8Q43.477 78.723 43.477 81.4V82.292Q43.477 84.969 40.8 84.969H17.6Q14.923 84.969 14.923 82.292V81.4Q14.923 78.723 17.6 78.723Z" />
-    <path fill="#ffb648" d="M17.6 90.323H31.877Q34.554 90.323 34.554 93.0Q34.554 95.677 31.877 95.677H17.6Q14.923 95.677 14.923 93.0Q14.923 90.323 17.6 90.323Z" />
-  </>
-)
-
+// Approved brand-kit matte PNG (career-assistant/logos/career-512.png, 128×128).
 export const CareerMark = React.forwardRef<SVGSVGElement, LogoProps>(function CareerMark(
   { size = 32, theme = 'light', title, className, width, height, ...props },
   ref,
@@ -27,7 +14,7 @@ export const CareerMark = React.forwardRef<SVGSVGElement, LogoProps>(function Ca
       data-as="logo"
       data-as-logo="career"
       data-as-theme={theme}
-      viewBox="3 3 122 122"
+      viewBox="0 0 128 128"
       width={width ?? size}
       height={height ?? size}
       role={title ? 'img' : undefined}
@@ -38,7 +25,7 @@ export const CareerMark = React.forwardRef<SVGSVGElement, LogoProps>(function Ca
       {...props}
     >
       {title ? <title>{title}</title> : null}
-      <Art />
+      <image href={CAREER_MARK_PNG} x={0} y={0} width={128} height={128} />
     </svg>
   )
 })
