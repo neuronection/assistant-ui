@@ -15,8 +15,8 @@ export interface NeuronectionWordmarkProps extends LogoProps {
 const WIDTH = 616
 const HEIGHT = 73
 const RATIO = WIDTH / HEIGHT
-const ALPHA_MASK_PROPS: React.SVGProps<SVGMaskElement> & { maskType: 'alpha' } = {
-  maskType: 'alpha',
+const ALPHA_MASK_PROPS: React.SVGProps<SVGMaskElement> & { 'mask-type': 'alpha' } = {
+  'mask-type': 'alpha',
 }
 
 export const NeuronectionWordmark = React.forwardRef<SVGSVGElement, NeuronectionWordmarkProps>(function NeuronectionWordmark(
