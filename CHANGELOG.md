@@ -1,5 +1,13 @@
 # @neuronection/assistant-ui
 
+## 0.99.5
+
+### Patch Changes
+
+- [#210](https://github.com/neuronection/assistant-ui/pull/210) [`ba2d173`](https://github.com/neuronection/assistant-ui/commit/ba2d17306e47695b8424a585629fdfc8f042b1a0) Thanks [@constLiakos](https://github.com/constLiakos)! - Update the embedded logo components to the approved Neuronection brand kit artwork: product marks (`CareerMark`, `StudyMark`, `HealthMark`, `DesktopMark`) use the approved small-size vectors, `NeuronectionMark` uses the approved light/dark marks, and `NeuronectionWordmark` uses the approved wordmark paths and ink. Component APIs and data/accessibility hooks are unchanged.
+
+- [#212](https://github.com/neuronection/assistant-ui/pull/212) [`60d91c9`](https://github.com/neuronection/assistant-ui/commit/60d91c91dd28f68e8b94ac2c7717b7fa46f1b4ab) Thanks [@constLiakos](https://github.com/constLiakos)! - Replace the embedded logo vector path artwork with the approved brand-kit matte 3D PNG renders embedded as base64 data URIs. Product marks use one approved 128×128 matte render for both themes, `NeuronectionMark` uses the approved light/dark 128×118 renders, and `NeuronectionWordmark` uses the approved 616×73 light/dark renders; `mono` keeps `currentColor` through an alpha mask of the approved PNG. Component APIs, data hooks, accessibility behavior and sizing contracts are unchanged.
+
 ## 0.99.4
 
 ### Patch Changes
