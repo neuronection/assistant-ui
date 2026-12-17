@@ -109,4 +109,33 @@ describe('TaskAssignmentPicker', () => {
     )
     expect(await axe(container)).toHaveNoViolations()
   })
+
+  it('keeps standalone kinds slot-exclusive even when they declare input modalities', async () => {
+    const user = userEvent.setup()
+    const mixed: ModelPickerProvider[] = [
+      {
+        id: 'openai',
+        name: 'OpenAI',
+        models: [
+          {
+            id: 'embed-multi',
+            name: 'Multimodal Embed',
+            capabilities: ['embeddings', 'text', 'vision'],
+          },
+          { id: 'chat', name: 'Chat', capabilities: ['text'] },
+        ],
+      },
+    ]
+    render(
+      <TaskAssignmentPicker
+        tasks={[{ id: 'embeddings', label: 'Embeddings', requires: 'embeddings' }]}
+        providers={mixed}
+        value={{}}
+        onAssign={() => {}}
+      />,
+    )
+    await user.click(screen.getByRole('combobox', { name: /embeddings/i }))
+    expect(await screen.findByRole('option', { name: 'Multimodal Embed' })).toBeInTheDocument()
+    expect(screen.queryByText('Chat')).toBeNull()
+  })
 })

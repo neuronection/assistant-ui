@@ -794,7 +794,7 @@ describe('ModelRegistry extra fields and enable toggle', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Add model' }))
     expect(onAddModel).toHaveBeenCalledWith(
       'p1',
-      expect.objectContaining({ externalId: 'custom-jev', caps: ['embeddings'] }),
+      expect.objectContaining({ externalId: 'custom-jev', caps: ['embeddings', 'text'] }),
     )
   })
 
@@ -913,6 +913,43 @@ describe('ModelRegistry extra fields and enable toggle', () => {
     expect(onUpdateModel).toHaveBeenCalledWith(
       expect.objectContaining({ externalId: 'jev-latest' }),
       expect.objectContaining({ caps: ['text'], decisionTransport: undefined }),
+    )
+  })
+
+  it('embeddings models expose text/vision modalities with text auto-selected', async () => {
+    const user = userEvent.setup()
+    const onAddModel = vi.fn()
+    render(
+      <RegistryDemo
+        onAddModel={onAddModel}
+        standaloneCaps={['embeddings', 'audio', 'decision']}
+        capImplications={{ vision: ['text'], tools: ['text'] }}
+      />,
+    )
+    const dialog = await openAddModal(user)
+    await user.click(within(dialog).getByRole('button', { name: 'Embeddings' }))
+    expect(within(dialog).getByRole('button', { name: 'Text' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(within(dialog).getByRole('button', { name: 'Vision' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'Vision' }))
+    expect(within(dialog).getByRole('button', { name: 'Vision' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await user.click(within(dialog).getByRole('button', { name: 'Enter the model id manually' }))
+    await user.type(within(dialog).getByLabelText('Model'), 'embed-multimodal')
+    await user.click(within(dialog).getByRole('button', { name: 'Add model' }))
+    expect(onAddModel).toHaveBeenCalledWith(
+      'p1',
+      expect.objectContaining({
+        externalId: 'embed-multimodal',
+        caps: ['embeddings', 'text', 'vision'],
+      }),
     )
   })
 })

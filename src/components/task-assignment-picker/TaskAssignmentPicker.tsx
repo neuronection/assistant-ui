@@ -67,13 +67,21 @@ export interface TaskAssignmentPickerProps {
   className?: string
 }
 
+/** Family standalone kinds are slot-exclusive: an embeddings model may also
+ * declare text/vision input modalities, but it only matches its own kind. */
+const STANDALONE_KIND_CAPS = new Set(['embeddings', 'stt', 'tts', 'decision'])
+
 function filterProviders(
   providers: ModelPickerProvider[],
   requires: string | undefined,
 ): ModelPickerProvider[] {
   if (!requires) return providers
-  const matches = (model: ModelPickerModel) =>
-    model.capability === requires || (model.capabilities?.includes(requires) ?? false)
+  const matches = (model: ModelPickerModel) => {
+    const capabilities = model.capabilities ?? []
+    const kind = capabilities.find((cap) => STANDALONE_KIND_CAPS.has(cap))
+    if (kind) return kind === requires
+    return model.capability === requires || capabilities.includes(requires)
+  }
   return providers
     .map((provider) => ({
       ...provider,
