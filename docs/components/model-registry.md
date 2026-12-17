@@ -123,7 +123,10 @@ The add/edit modal is **capability-conditional**: generation options
 chat-family capability (`text`/`vision`/`tools`) is selected — decision,
 stt, tts and embeddings models get the minimal form, and a decision
 selection stamps the app's transport (read-only; one shipping transport
-today).
+today). An `embeddings` kind also exposes its input modalities — `text`
+(auto-selected by default) and `vision` — under the capability chips, so a
+multimodal embedding model can advertise both without becoming a chat
+model (the task-assignment picker keeps standalone kinds slot-exclusive).
 
 A catalog pick classifies the draft from the entry's caps (llava →
 vision, whisper → stt) — **unless the kind was explicitly declared this

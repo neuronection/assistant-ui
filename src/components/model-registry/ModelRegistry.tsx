@@ -178,9 +178,25 @@ export interface ModelRegistryProps {
  */
 const PARAMETRIC_CAPS = new Set(['text', 'vision', 'tools'])
 
-/** Whether any selected capability takes generation-side parameters. */
+/**
+ * Input modalities an embeddings model may declare alongside the
+ * `embeddings` kind. `text` is auto-selected as the default modality;
+ * `vision` adds image input where the embedding model supports it.
+ */
+const EMBEDDING_MODALITIES = ['text', 'vision'] as const
+const EMBEDDING_MODALITY_SET = new Set<string>(EMBEDDING_MODALITIES)
+
+/** Whether any selected capability takes generation-side parameters.
+ *  Standalone kinds (including multimodal embeddings models carrying a
+ *  `text` modality) never render generation tuning. */
 const hasParametricCaps = (caps: string[]): boolean =>
+  !caps.some((cap) => cap === 'embeddings' || cap === 'stt' || cap === 'tts' || cap === 'decision') &&
   caps.some((cap) => PARAMETRIC_CAPS.has(cap))
+
+/** Add the auto-selected `text` modality to an embeddings caps set that
+ *  declared none yet; non-embeddings caps pass through unchanged. */
+const withEmbeddingDefaults = (caps: string[]): string[] =>
+  caps.includes('embeddings') && !caps.includes('text') ? [...caps, 'text'] : caps
 
 /**
  * Catalog normalization for `standaloneCaps` (remote model pick): a caps
@@ -447,14 +463,22 @@ export const ModelRegistry = React.forwardRef<HTMLDivElement, ModelRegistryProps
      * rides the app's `defaultCaps` (normalized like a catalog pick). */
     const kindSeed = React.useCallback(
       (kind: string, providerId: string): string[] => {
-        if (standaloneSet.has(kind)) return [kind]
+        if (standaloneSet.has(kind)) {
+          return withImplications(
+            withEmbeddingDefaults([kind]),
+            capImplications ?? {},
+          )
+        }
         const provider = providers.find((entry) => entry.id === providerId)
         const declared =
           typeof defaultCaps === 'function'
             ? defaultCaps(provider ?? { id: providerId, name: '' })
             : defaultCaps
         if (declared && declared.length > 0) {
-          return withImplications(normalizeCaps(declared, standaloneSet), capImplications ?? {})
+          return withImplications(
+            withEmbeddingDefaults(normalizeCaps(declared, standaloneSet)),
+            capImplications ?? {},
+          )
         }
         return [kind]
       },
@@ -488,7 +512,10 @@ export const ModelRegistry = React.forwardRef<HTMLDivElement, ModelRegistryProps
           ? defaultCaps(provider ?? { id: providerId, name: '' })
           : defaultCaps
       const seededCaps = declared
-        ? withImplications(normalizeCaps(declared, standaloneSet), capImplications ?? {})
+        ? withImplications(
+            withEmbeddingDefaults(normalizeCaps(declared, standaloneSet)),
+            capImplications ?? {},
+          )
         : firstCap
           ? [firstCap.value]
           : []
@@ -519,7 +546,7 @@ export const ModelRegistry = React.forwardRef<HTMLDivElement, ModelRegistryProps
         providerId: model.providerId,
         externalId: model.externalId,
         label: model.label ?? '',
-        caps: [...model.caps],
+        caps: withEmbeddingDefaults([...model.caps]),
         step: 'details',
         labelTouched: true,
         reasoningEffort: model.reasoningEffort ?? '',
@@ -558,7 +585,9 @@ export const ModelRegistry = React.forwardRef<HTMLDivElement, ModelRegistryProps
         // standalone kind the catalog implies).
         const kindDeclared =
           current.kindExplicit && kindFromCaps(current.caps) !== 'text'
-        const normalized = remote ? normalizeCaps([...remote.caps], standaloneSet) : current.caps
+        const normalized = remote
+          ? withEmbeddingDefaults(normalizeCaps([...remote.caps], standaloneSet))
+          : current.caps
         // catalog caps pass through the ON-implications (a vision/tool
         // catalog entry carries its text base)
         const nextCaps = kindDeclared ? current.caps : withImplications(normalized, capImplications ?? {})
@@ -598,17 +627,23 @@ export const ModelRegistry = React.forwardRef<HTMLDivElement, ModelRegistryProps
       setModal((current) => {
         if (!current) return current
         const isStandalone = standaloneSet.has(value)
+        const selected = current.caps.includes(value)
+        const embeddingKindActive = current.caps.includes('embeddings')
+        const togglingEmbeddingModality =
+          embeddingKindActive && EMBEDDING_MODALITY_SET.has(value)
         const raw = isStandalone
           ? // a standalone kind replaces everything (or clears when toggled off)
-            current.caps.includes(value)
+            selected
             ? current.caps.filter((entry) => entry !== value)
             : [value]
-          : current.caps.includes(value)
+          : selected
             ? current.caps.filter((entry) => entry !== value)
-            : [...current.caps.filter((entry) => !standaloneSet.has(entry)), value]
+            : togglingEmbeddingModality
+              ? [...current.caps, value]
+              : [...current.caps.filter((entry) => !standaloneSet.has(entry)), value]
         const nextCaps = isStandalone
           ? raw
-          : applyImplications(raw, capImplications ?? {}, value, !current.caps.includes(value))
+          : applyImplications(raw, capImplications ?? {}, value, !selected)
         return {
           ...current,
           caps: nextCaps,
@@ -872,7 +907,7 @@ export const ModelRegistry = React.forwardRef<HTMLDivElement, ModelRegistryProps
                 <p className="font-mono text-sm text-[var(--as-fg)]">{modal.externalId}</p>
               )}
               <div className="space-y-1">
-                {!(wizard && kindFromCaps(modal.caps) !== 'text') ? (
+                {!(wizard && !['text', 'embeddings'].includes(kindFromCaps(modal.caps))) ? (
                   <span className="text-sm font-medium text-[var(--as-fg)]">{capsLabel}</span>
                 ) : null}
                 {wizard ? (
@@ -888,6 +923,17 @@ export const ModelRegistry = React.forwardRef<HTMLDivElement, ModelRegistryProps
                         selected={modal.caps}
                         onToggle={toggleDraftCap}
                         ariaLabel={modifiersLabel ?? capsLabel}
+                      />
+                    </div>
+                  ) : kindFromCaps(modal.caps) === 'embeddings' ? (
+                    <div className="space-y-1">
+                      <CapabilityChips
+                        caps={EMBEDDING_MODALITIES.filter((value) =>
+                          caps.some((cap) => cap.value === value),
+                        ).map((value) => descriptorFor(value))}
+                        selected={modal.caps}
+                        onToggle={toggleDraftCap}
+                        ariaLabel={capsLabel}
                       />
                     </div>
                   ) : null
