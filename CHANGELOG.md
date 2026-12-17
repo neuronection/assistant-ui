@@ -1,5 +1,11 @@
 # @neuronection/assistant-ui
 
+## 0.100.0
+
+### Minor Changes
+
+- [#213](https://github.com/neuronection/assistant-ui/pull/213) [`c1cc0c2`](https://github.com/neuronection/assistant-ui/commit/c1cc0c25b4eb53f27dd0f13e9295efaecd9db65b) Thanks [@constLiakos](https://github.com/constLiakos)! - ModelRegistry: embeddings models expose text/vision input modalities (text auto-selected) without acquiring generation tuning; TaskAssignmentPicker keeps standalone kinds slot-exclusive.
+
 ## 0.99.5
 
 ### Patch Changes
