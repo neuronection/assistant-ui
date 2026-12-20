@@ -69,6 +69,25 @@ describe('IntegrationCard', () => {
     expect(drift.textContent).toContain('digest drift')
   })
 
+  it('renders header actions in the identity row and skips an empty footer row', async () => {
+    const user = userEvent.setup()
+    const onQuick = vi.fn()
+    const { container } = render(
+      <IntegrationCard
+        extension={extension()}
+        headerActions={
+          <button type="button" onClick={onQuick}>
+            Quick
+          </button>
+        }
+      />,
+    )
+    expect(container.querySelector('[data-as="integration-card-header-actions"]')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Quick' }))
+    expect(onQuick).toHaveBeenCalled()
+    expect(container.querySelector('[data-as="integration-card-actions"]')).toBeNull()
+  })
+
   it('emits enable, configure, park, restore, remove and apply-update as typed events', async () => {
     const user = userEvent.setup()
     const { handlers } = setup(

@@ -58,6 +58,8 @@ export interface IntegrationCardProps {
   onRestore?: (extension: IntegrationExtensionView) => void
   onRemove?: (extension: IntegrationExtensionView) => void
   onApplyUpdate?: (extension: IntegrationExtensionView) => void
+  /** Top-right identity-row actions (quick toggles, overflow menus). */
+  headerActions?: React.ReactNode
   /** Full control over the action row; the default buttons are replaced. */
   renderActions?: (extension: IntegrationExtensionView) => React.ReactNode
   icon?: LucideIcon
@@ -80,6 +82,7 @@ export const IntegrationCard = React.forwardRef<HTMLDivElement, IntegrationCardP
       onRestore,
       onRemove,
       onApplyUpdate,
+      headerActions,
       renderActions,
       icon: Icon,
       children,
@@ -117,6 +120,14 @@ export const IntegrationCard = React.forwardRef<HTMLDivElement, IntegrationCardP
     if (provenance?.repository) provenanceRows.push([t.repositoryLabel, provenance.repository])
 
     const update = extension.update ?? null
+    const hasDefaultActions = Boolean(
+      (onEnable && enabled !== null) ||
+        onConfigure ||
+        (onApplyUpdate && update?.state === 'available') ||
+        onPark ||
+        onRestore ||
+        onRemove,
+    )
 
     return (
       <div
@@ -163,6 +174,14 @@ export const IntegrationCard = React.forwardRef<HTMLDivElement, IntegrationCardP
               <p className="mt-1 text-xs text-[var(--as-muted-fg)]">{extension.summary}</p>
             ) : null}
           </div>
+          {headerActions ? (
+            <div
+              data-as="integration-card-header-actions"
+              className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5"
+            >
+              {headerActions}
+            </div>
+          ) : null}
         </div>
 
         {provenanceRows.length > 0 ? (
@@ -211,11 +230,12 @@ export const IntegrationCard = React.forwardRef<HTMLDivElement, IntegrationCardP
 
         {children ? <div className="mt-3">{children}</div> : null}
 
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          {renderActions ? (
-            renderActions(extension)
-          ) : (
-            <>
+        {renderActions || hasDefaultActions ? (
+          <div data-as="integration-card-actions" className="mt-3 flex flex-wrap items-center gap-1.5">
+            {renderActions ? (
+              renderActions(extension)
+            ) : (
+              <>
               {onEnable && enabled !== null ? (
                 <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--as-fg)]">
                   <input
@@ -252,10 +272,11 @@ export const IntegrationCard = React.forwardRef<HTMLDivElement, IntegrationCardP
                 <Button variant="ghost" size="sm" disabled={busy} onClick={() => onRemove(extension)}>
                   {t.removeLabel}
                 </Button>
-              ) : null}
-            </>
-          )}
-        </div>
+                ) : null}
+              </>
+            )}
+          </div>
+        ) : null}
       </div>
     )
   },

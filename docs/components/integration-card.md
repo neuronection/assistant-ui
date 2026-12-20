@@ -31,6 +31,7 @@ import { IntegrationCard } from '@neuronection/assistant-ui/integration-card'
   `onPark?(extension)` / `onRestore?(extension)` / `onRemove?(extension)` /
   `onApplyUpdate?(extension)` — each button renders only when its callback is
   provided (Apply update only when `update.state === 'available'`).
+- `headerActions?: ReactNode` — top-right controls rendered in the identity row (quick toggles, overflow menus); the footer action row is omitted when neither `headerActions` is meant to replace it via `renderActions` nor any default action callback is present. Styling hooks: `data-as="integration-card-header-actions"` / `data-as="integration-card-actions"`.
 - `renderActions?(extension)` — replaces the default action row.
 - `icon?: LucideIcon` — optional identity icon (props, conservative default:
   none).
