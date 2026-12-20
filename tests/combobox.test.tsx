@@ -134,7 +134,7 @@ describe('Combobox (single)', () => {
 
 
 const visualOptions: ComboboxOption[] = [
-  { value: 'card', label: 'Card', description: 'Wide surface', preview: <span data-testid="preview-card" /> },
+  { value: 'card', label: 'Card', description: 'Wide surface', preview: <span data-testid="preview-card" />, triggerPreview: <span data-testid="trigger-card" /> },
   { value: 'edge', label: 'Edge', description: 'Docked knob', preview: <span data-testid="preview-edge" /> },
   { value: 'dot', label: 'Dot', description: 'Small floating dot', preview: <span data-testid="preview-dot" /> },
   { value: 'hidden', label: 'Unavailable', disabled: true, preview: <span data-testid="preview-hidden" /> },
@@ -164,13 +164,18 @@ describe('Combobox visual grid', () => {
     await user.click(screen.getByRole('combobox'))
     const listbox = await screen.findByRole('listbox')
     expect(listbox.style.gridTemplateColumns).toBe('repeat(2, minmax(0, 1fr))')
-    expect(listbox.className).toContain('max-h-96')
+    expect(listbox.className).toContain('max-h-[min(60vh,30rem)]')
     expect(document.querySelectorAll('[data-as="combobox-option-preview"]')).toHaveLength(4)
     await user.click(screen.getByRole('option', { name: /Card/ }))
     expect(screen.getByRole('combobox')).toHaveTextContent('Card')
     expect(
       document.querySelector('[data-as="combobox-trigger-preview"]'),
-    ).toContainElement(screen.getByTestId('preview-card'))
+    ).toContainElement(screen.getByTestId('trigger-card'))
+    await user.click(screen.getByRole('combobox'))
+    await user.click(screen.getByRole('option', { name: /Dot/ }))
+    expect(
+      document.querySelector('[data-as="combobox-trigger-preview"]'),
+    ).toContainElement(screen.getByTestId('preview-dot'))
   })
 
   it('supports hideSearch with focus on the listbox and 2-D arrow navigation', async () => {

@@ -19,6 +19,7 @@ export interface ComboboxOption {
   ariaLabel?: string
   disabled?: boolean
   preview?: React.ReactNode
+  triggerPreview?: React.ReactNode
 }
 
 function defaultFilter(options: ComboboxOption[], term: string): ComboboxOption[] {
@@ -216,7 +217,7 @@ function ComboboxList({
       style={grid ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}
       className={cn(
         'overflow-y-auto p-1 outline-none',
-        grid ? 'grid max-h-96 gap-1' : 'max-h-60',
+        grid ? 'grid max-h-[min(60vh,30rem)] gap-1' : 'max-h-60',
         listClassName,
       )}
     >
@@ -392,7 +393,7 @@ const ComboboxPanel = React.forwardRef<HTMLDivElement, ComboboxPanelProps>(
       className={cn(
         'as-anim-pop pointer-events-auto z-[var(--as-z-popover)] overflow-hidden rounded-[var(--as-radius-lg)] border border-[var(--as-border)] bg-[var(--as-surface-raised)] text-[var(--as-fg)] shadow-[var(--as-shadow-3)] focus-visible:outline-none',
         grid
-          ? 'w-auto min-w-72 max-w-[min(28rem,calc(100vw-1rem))]'
+          ? 'w-[var(--radix-popover-trigger-width)] min-w-72 max-w-[min(36rem,calc(100vw-1rem))]'
           : 'w-[var(--radix-popover-trigger-width)] min-w-48',
         panelClassName,
       )}
@@ -563,13 +564,13 @@ export const Combobox = React.forwardRef<HTMLButtonElement, ComboboxProps>(funct
               <span className="flex min-w-0 flex-1 items-center gap-2 text-left">
                 {selectedOption ? (
                   <>
-                    {selectedOption.preview ? (
+                    {selectedOption.triggerPreview || selectedOption.preview ? (
                       <span
                         aria-hidden="true"
                         data-as="combobox-trigger-preview"
                         className="flex h-7 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[var(--as-radius-sm)] bg-[var(--as-secondary)] [&_img]:h-full [&_img]:w-full [&_img]:object-contain"
                       >
-                        {selectedOption.preview}
+                        {selectedOption.triggerPreview ?? selectedOption.preview}
                       </span>
                     ) : null}
                     <span className="truncate font-medium">{selectedOption.label}</span>

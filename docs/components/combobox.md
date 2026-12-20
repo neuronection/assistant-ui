@@ -25,7 +25,7 @@ import { Combobox, ComboboxMulti, type ComboboxOption } from '@neuronection/assi
 
 | prop | type | default | notes |
 |---|---|---|---|
-| `options` | `ComboboxOption[]` | — | `{ value, label, description?, group?, badge?, meta?, ariaLabel?, disabled?, preview? }` — `preview` is a decorative React node (glyph, swatch, thumbnail) rendered in list rows, grid tiles and the selected single-select trigger |
+| `options` | `ComboboxOption[]` | — | `{ value, label, description?, group?, badge?, meta?, ariaLabel?, disabled?, preview?, triggerPreview? }` — `preview` is a decorative React node (glyph, swatch, thumbnail) rendered in list rows, grid tiles and the selected single-select trigger; `triggerPreview` overrides the trigger slot with a compact variant when the tile preview is sized for a larger surface |
 | `value` | `string` | — | selected option value |
 | `onChange` | `(value: string) => void` | — | also fires `''` from the clear button |
 | `placeholder` | `string` | `'Select an option…'` | trigger text when empty |
@@ -46,7 +46,7 @@ import { Combobox, ComboboxMulti, type ComboboxOption } from '@neuronection/assi
 | `error` | `string` | — | `role="alert"` line + `aria-invalid` |
 | `id` | `string` | auto | on the trigger button |
 | `className` / `panelClassName` | `string` | — | wrapper / popover panel |
-| `layout` | `'list' \| 'grid'` | `'list'` | list rows or preview-tile grid; grid uses 2-D arrow-key navigation, sizes the panel to its content (minimum 18rem) and allows taller lists (`max-h-96`) so multi-row preview tiles fit without clipping |
+| `layout` | `'list' \| 'grid'` | `'list'` | list rows or preview-tile grid; grid uses 2-D arrow-key navigation, sizes the panel to the trigger (minimum 18rem, maximum 36rem) and allows taller lists (`max-h-[min(60vh,30rem)]`) so multi-row preview tiles fit without clipping |
 | `gridColumns` | `number` | `2` | column count for `layout="grid"` |
 | `hideSearch` | `boolean` | `false` | omit the search field; focus lands on the listbox and Arrow/Home/End/Enter keep working |
 
@@ -77,8 +77,10 @@ panel.
 - `preview` is decorative chrome: the component wraps it in an
   `aria-hidden` slot (`data-as="combobox-option-preview"`, and
   `data-as="combobox-trigger-preview"` once selected), so the accessible name
-  still comes from `label`/`ariaLabel` + `description`. In grid layout each
-  tile stacks preview, label, description and optional badge/meta.
+  still comes from `label`/`ariaLabel` + `description`. `triggerPreview`
+  replaces only the selected-trigger node for tiles whose preview is too
+  large for the 3rem trigger slot. In grid layout each tile stacks preview,
+  label, description and optional badge/meta.
 
 ## labels & i18n
 
