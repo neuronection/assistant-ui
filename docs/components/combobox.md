@@ -46,7 +46,7 @@ import { Combobox, ComboboxMulti, type ComboboxOption } from '@neuronection/assi
 | `error` | `string` | — | `role="alert"` line + `aria-invalid` |
 | `id` | `string` | auto | on the trigger button |
 | `className` / `panelClassName` | `string` | — | wrapper / popover panel |
-| `layout` | `'list' \| 'grid'` | `'list'` | list rows or preview-tile grid; grid uses 2-D arrow-key navigation and sizes the panel to its content (minimum 18rem) |
+| `layout` | `'list' \| 'grid'` | `'list'` | list rows or preview-tile grid; grid uses 2-D arrow-key navigation, sizes the panel to its content (minimum 18rem) and allows taller lists (`max-h-96`) so multi-row preview tiles fit without clipping |
 | `gridColumns` | `number` | `2` | column count for `layout="grid"` |
 | `hideSearch` | `boolean` | `false` | omit the search field; focus lands on the listbox and Arrow/Home/End/Enter keep working |
 

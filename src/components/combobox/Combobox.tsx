@@ -214,7 +214,11 @@ function ComboboxList({
       aria-activedescendant={activeIndex >= 0 ? `${id}-opt-${activeIndex}` : undefined}
       tabIndex={-1}
       style={grid ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}
-      className={cn('max-h-60 overflow-y-auto p-1 outline-none', grid && 'grid gap-1', listClassName)}
+      className={cn(
+        'overflow-y-auto p-1 outline-none',
+        grid ? 'grid max-h-96 gap-1' : 'max-h-60',
+        listClassName,
+      )}
     >
       {loading ? (
         <div className="flex items-center gap-2 px-2 py-3 text-sm text-[var(--as-muted-fg)]">

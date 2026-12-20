@@ -164,6 +164,7 @@ describe('Combobox visual grid', () => {
     await user.click(screen.getByRole('combobox'))
     const listbox = await screen.findByRole('listbox')
     expect(listbox.style.gridTemplateColumns).toBe('repeat(2, minmax(0, 1fr))')
+    expect(listbox.className).toContain('max-h-96')
     expect(document.querySelectorAll('[data-as="combobox-option-preview"]')).toHaveLength(4)
     await user.click(screen.getByRole('option', { name: /Card/ }))
     expect(screen.getByRole('combobox')).toHaveTextContent('Card')
