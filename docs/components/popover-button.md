@@ -21,6 +21,7 @@ import { PopoverButton } from '@neuronection/assistant-ui/popover-button'
 | `align` | `'start' \| 'center' \| 'end'` | `'end'` | |
 | `side` | `'top' \| 'right' \| 'bottom' \| 'left'` | `'bottom'` | |
 | `sideOffset` | `number` | `8` | |
+| `collisionPadding` | `number` | `8` | viewport distance kept on all sides when Radix flips/shifts the panel |
 | `panelClassName` / `triggerClassName` | `string` | — | merges |
 | `openOnHover` | `boolean` | `false` | hover opens; click is prevented then |
 | `focusOnOpen` | `boolean` | `true` | panel grabs focus on open |

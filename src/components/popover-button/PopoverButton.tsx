@@ -9,6 +9,7 @@ export interface PopoverButtonProps {
   align?: 'start' | 'center' | 'end'
   side?: 'top' | 'right' | 'bottom' | 'left'
   sideOffset?: number
+  collisionPadding?: number
   panelClassName?: string
   triggerClassName?: string
   openOnHover?: boolean
@@ -28,6 +29,7 @@ export function PopoverButton({
   align = 'end',
   side = 'bottom',
   sideOffset = 8,
+  collisionPadding = 8,
   panelClassName,
   triggerClassName,
   openOnHover = false,
@@ -107,7 +109,7 @@ export function PopoverButton({
             align={align}
             side={side}
             sideOffset={sideOffset}
-            collisionPadding={8}
+            collisionPadding={collisionPadding}
             onOpenAutoFocus={(event) => {
               if (!focusOnOpen) {
                 event.preventDefault()
