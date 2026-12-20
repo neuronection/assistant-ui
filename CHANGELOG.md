@@ -1,5 +1,25 @@
 # @neuronection/assistant-ui
 
+## 0.101.0
+
+### Minor Changes
+
+- [#216](https://github.com/neuronection/assistant-ui/pull/216) [`05a8434`](https://github.com/neuronection/assistant-ui/commit/05a8434f3b576b3b0edb810066bff4cc0b7129f3) Thanks [@constLiakos](https://github.com/constLiakos)! - Combobox: optional `preview` option nodes, `layout="grid"` / `gridColumns` visual picker popup, `hideSearch` for compact fixed lists, selected-trigger previews, and `ComboboxMulti` `hideLabel` parity. Button: default to `type="button"` (unless `asChild`) so controls inside forms never submit accidentally.
+
+- [#216](https://github.com/neuronection/assistant-ui/pull/216) [`05a8434`](https://github.com/neuronection/assistant-ui/commit/05a8434f3b576b3b0edb810066bff4cc0b7129f3) Thanks [@constLiakos](https://github.com/constLiakos)! - IntegrationCard: optional `headerActions` slot renders host controls at the top-right of the identity row (`data-as="integration-card-header-actions"`), and the footer action row (`data-as="integration-card-actions"`) is omitted when no actions are configured.
+
+- [#216](https://github.com/neuronection/assistant-ui/pull/216) [`05a8434`](https://github.com/neuronection/assistant-ui/commit/05a8434f3b576b3b0edb810066bff4cc0b7129f3) Thanks [@constLiakos](https://github.com/constLiakos)! - IntegrationCard: optional `onOpen(extension)` makes the whole card clickable via a stretched overlay button (`data-as="integration-card-open"`, configurable `labels.openLabel`), keeping header actions and footer actions independently clickable above the overlay.
+
+- [#216](https://github.com/neuronection/assistant-ui/pull/216) [`05a8434`](https://github.com/neuronection/assistant-ui/commit/05a8434f3b576b3b0edb810066bff4cc0b7129f3) Thanks [@constLiakos](https://github.com/constLiakos)! - PopoverButton: optional `collisionPadding` prop (default `8`) forwarded to the Radix popover content so panels opened near window edges keep a configurable viewport inset.
+
+- [#216](https://github.com/neuronection/assistant-ui/pull/216) [`05a8434`](https://github.com/neuronection/assistant-ui/commit/05a8434f3b576b3b0edb810066bff4cc0b7129f3) Thanks [@constLiakos](https://github.com/constLiakos)! - Scrollable dropdown/list surfaces (Combobox single and multi, CommandList and MultiSelectPicker type-ahead) now show subtle `--as-surface-raised` gradient fades at the top and bottom edges only when the list can scroll in that direction; the fades are decorative (`aria-hidden`, `pointer-events-none`) with `scroll-fade-top`/`scroll-fade-bottom` styling hooks.
+
+- [#216](https://github.com/neuronection/assistant-ui/pull/216) [`05a8434`](https://github.com/neuronection/assistant-ui/commit/05a8434f3b576b3b0edb810066bff4cc0b7129f3) Thanks [@constLiakos](https://github.com/constLiakos)! - Family scrollbars: one slim, arrow-less pill across every app and window importing `styles.css` (8 px hit lane, 4 px painted thumb, transparent track, hover/active tokens), with a Firefox `scrollbar-width: thin` + `scrollbar-color` fallback and `--as-scrollbar-size/thumb-hover/thumb-active` theming tokens.
+
+### Patch Changes
+
+- [#216](https://github.com/neuronection/assistant-ui/pull/216) [`05a8434`](https://github.com/neuronection/assistant-ui/commit/05a8434f3b576b3b0edb810066bff4cc0b7129f3) Thanks [@constLiakos](https://github.com/constLiakos)! - Combobox visual grids widen to the trigger width (capped at 36rem) with a taller scroll area (`max-h-[min(60vh,30rem)]`) so multi-row preview tiles have room without scrolling; options accept `triggerPreview` to supply a compact selected-trigger glyph when the tile preview is sized larger.
+
 ## 0.100.0
 
 ### Minor Changes
