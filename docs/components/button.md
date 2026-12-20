@@ -21,7 +21,7 @@ Extends `React.ComponentProps<'button'>`.
 | `asChild` | `boolean` | `false` | render `children` as the element (Radix Slot) — e.g. an `<a>` styled as button |
 | `loading` | `boolean` | `false` | shows a `Spinner`, sets `aria-busy`, disables |
 | `className` | `string` | — | merges via `cn` |
-| …native | `disabled`, `onClick`, `type`, `title`, … | — | passed through |
+| `type` | `'button' \| 'submit' \| 'reset'` | `'button'` | defaults to `button` so a button inside a form never submits accidentally; pass `type="submit"` explicitly. `asChild` passes no default |
 
 ## controlled contract
 
@@ -67,7 +67,9 @@ realistic (from study-assistant `ProvidersTab.tsx`):
 
 See [accessibility.md](../accessibility.md#actions): native `<button>`,
 Enter activates, `loading` disables + `aria-busy`, disabled never fires
-`onClick`. Icon-only buttons need `title`/`aria-label` from the app.
+`onClick`, and the default `type="button"` keeps buttons inside forms from
+submitting unexpectedly. Icon-only buttons need `title`/`aria-label` from
+the app.
 
 ## related
 

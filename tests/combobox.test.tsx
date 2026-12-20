@@ -132,6 +132,96 @@ describe('Combobox (single)', () => {
   })
 })
 
+
+const visualOptions: ComboboxOption[] = [
+  { value: 'card', label: 'Card', description: 'Wide surface', preview: <span data-testid="preview-card" /> },
+  { value: 'edge', label: 'Edge', description: 'Docked knob', preview: <span data-testid="preview-edge" /> },
+  { value: 'dot', label: 'Dot', description: 'Small floating dot', preview: <span data-testid="preview-dot" /> },
+  { value: 'hidden', label: 'Unavailable', disabled: true, preview: <span data-testid="preview-hidden" /> },
+]
+
+function VisualDemo(props: Partial<React.ComponentProps<typeof Combobox>>) {
+  const [value, setValue] = React.useState('')
+  return (
+    <Combobox
+      options={visualOptions}
+      value={value}
+      onChange={setValue}
+      label="HUD style"
+      layout="grid"
+      gridColumns={2}
+      hideSearch
+      {...props}
+    />
+  )
+}
+
+describe('Combobox visual grid', () => {
+  it('renders previews in a grid and shows the selected preview in the trigger', async () => {
+    const user = userEvent.setup()
+    render(<VisualDemo />)
+    expect(document.querySelector('[data-as="combobox-trigger-preview"]')).toBeNull()
+    await user.click(screen.getByRole('combobox'))
+    const listbox = await screen.findByRole('listbox')
+    expect(listbox.style.gridTemplateColumns).toBe('repeat(2, minmax(0, 1fr))')
+    expect(document.querySelectorAll('[data-as="combobox-option-preview"]')).toHaveLength(4)
+    await user.click(screen.getByRole('option', { name: /Card/ }))
+    expect(screen.getByRole('combobox')).toHaveTextContent('Card')
+    expect(
+      document.querySelector('[data-as="combobox-trigger-preview"]'),
+    ).toContainElement(screen.getByTestId('preview-card'))
+  })
+
+  it('supports hideSearch with focus on the listbox and 2-D arrow navigation', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(
+      <Combobox
+        options={visualOptions}
+        value=""
+        onChange={onChange}
+        label="HUD style"
+        layout="grid"
+        gridColumns={2}
+        hideSearch
+      />,
+    )
+    const trigger = screen.getByRole('combobox')
+    trigger.focus()
+    await user.keyboard('{ArrowDown}')
+    const listbox = await screen.findByRole('listbox')
+    expect(screen.queryByRole('combobox', { name: 'Search options' })).not.toBeInTheDocument()
+    expect(listbox).toHaveFocus()
+    expect(listbox).toHaveAttribute(
+      'aria-activedescendant',
+      expect.stringContaining('-opt-0'),
+    )
+    await user.keyboard('{ArrowRight}')
+    expect(listbox).toHaveAttribute(
+      'aria-activedescendant',
+      expect.stringContaining('-opt-1'),
+    )
+    await user.keyboard('{ArrowLeft}{ArrowDown}')
+    expect(listbox).toHaveAttribute(
+      'aria-activedescendant',
+      expect.stringContaining('-opt-2'),
+    )
+    await user.keyboard('{Enter}')
+    expect(onChange).toHaveBeenCalledWith('dot')
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  })
+
+  it('grid with hideSearch is axe-clean while open', async () => {
+    const user = userEvent.setup()
+    render(<VisualDemo />)
+    await user.click(screen.getByRole('combobox'))
+    await screen.findByRole('listbox')
+    expect(
+      await axe(document.body, { rules: { region: { enabled: false } } }),
+    ).toHaveNoViolations()
+  })
+})
+
 describe('ComboboxMulti', () => {
   it('toggles options without closing and updates the trigger summary', async () => {
     const user = userEvent.setup()
@@ -183,6 +273,13 @@ describe('ComboboxMulti', () => {
       'aria-activedescendant',
       expect.stringContaining('-opt-1'),
     )
+  })
+
+
+  it('supports hideLabel with the label kept as the accessible name', () => {
+    render(<MultiDemo hideLabel />)
+    expect(screen.queryByText('Models')).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Models' })).toBeInTheDocument()
   })
 
   it('open state has no axe violations', async () => {

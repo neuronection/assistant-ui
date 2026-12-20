@@ -18,6 +18,7 @@ export interface ComboboxOption {
    * does not announce the symbol; absent keeps the visible text. */
   ariaLabel?: string
   disabled?: boolean
+  preview?: React.ReactNode
 }
 
 function defaultFilter(options: ComboboxOption[], term: string): ComboboxOption[] {
@@ -74,6 +75,8 @@ interface ComboboxListProps {
   loading?: boolean
   loadingLabel?: string
   listClassName?: string
+  layout?: 'list' | 'grid'
+  gridColumns?: number
 }
 
 function ComboboxList({
@@ -87,7 +90,11 @@ function ComboboxList({
   loading = false,
   loadingLabel = 'Loading…',
   listClassName,
+  layout = 'list',
+  gridColumns = 2,
 }: ComboboxListProps) {
+  const grid = layout === 'grid'
+  const columns = Math.max(1, gridColumns)
   const rows: React.ReactNode[] = []
   let currentGroup: string | undefined
   options.forEach((option, index) => {
@@ -97,6 +104,7 @@ function ComboboxList({
         <div
           key={`group-${option.group}-${index}`}
           role="presentation"
+          style={grid ? { gridColumn: '1 / -1' } : undefined}
           className="px-2 pb-0.5 pt-2 text-xs font-medium tracking-wide text-[var(--as-muted-fg)] uppercase"
         >
           {option.group}
@@ -105,6 +113,21 @@ function ComboboxList({
     }
     const isSelected = selected(option.value)
     const isActive = index === activeIndex
+    const preview = option.preview ? (
+      <span
+        aria-hidden="true"
+        data-as="combobox-option-preview"
+        className={cn(
+          'flex shrink-0 items-center justify-center overflow-hidden rounded-[var(--as-radius-sm)] bg-[var(--as-secondary)] [&_img]:h-full [&_img]:w-full [&_img]:object-contain',
+          grid ? 'h-14 w-full' : 'size-6',
+        )}
+      >
+        {option.preview}
+      </span>
+    ) : null
+    const check = isSelected ? (
+      <Check className="size-4 shrink-0 text-[var(--as-primary)]" aria-hidden />
+    ) : null
     rows.push(
       <div
         key={`${option.value}-${index}`}
@@ -117,36 +140,70 @@ function ComboboxList({
         data-active={isActive || undefined}
         tabIndex={-1}
         className={cn(
-          'flex cursor-pointer items-center justify-between gap-2 rounded-[calc(var(--as-radius-sm)-2px)] px-2 py-1.5 text-sm text-[var(--as-fg)] outline-none',
-          isActive && 'bg-[var(--as-secondary)]',
+          'flex cursor-pointer gap-2 text-sm text-[var(--as-fg)] outline-none',
+          grid
+            ? 'min-w-0 flex-col items-stretch rounded-[calc(var(--as-radius-sm)-2px)] border border-[var(--as-border)] bg-[var(--as-surface)] p-2'
+            : 'items-center justify-between rounded-[calc(var(--as-radius-sm)-2px)] px-2 py-1.5',
+          isActive && (grid ? 'border-[var(--as-focus-ring)] bg-[var(--as-secondary)]' : 'bg-[var(--as-secondary)]'),
+          grid && isSelected && 'border-[var(--as-primary)]',
           option.disabled && 'pointer-events-none opacity-50',
         )}
         onMouseMove={() => onActiveIndexChange(index)}
         onClick={() => !option.disabled && onPick(option)}
       >
-        <span className="flex min-w-0 flex-1 items-center gap-2 text-left">
-          <span className="flex min-w-0 flex-col">
-            <span className="truncate">{option.label}</span>
-            {option.description ? (
-              <span className="truncate text-xs text-[var(--as-muted-fg)]">
-                {option.description}
+        {grid ? (
+          <>
+            {preview}
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="flex min-w-0 items-start justify-between gap-1.5">
+                <span className="min-w-0 flex-1 truncate text-left font-medium">{option.label}</span>
+                {check}
               </span>
-            ) : null}
-          </span>
-          {option.badge ? (
-            <span className="shrink-0 rounded-full bg-[var(--as-secondary)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--as-secondary-fg)]">
-              {option.badge}
+              {option.description ? (
+                <span className="line-clamp-2 text-left text-xs leading-snug text-[var(--as-muted-fg)]">
+                  {option.description}
+                </span>
+              ) : null}
+              {option.badge || option.meta ? (
+                <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1">
+                  {option.badge ? (
+                    <span className="shrink-0 rounded-full bg-[var(--as-secondary)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--as-secondary-fg)]">
+                      {option.badge}
+                    </span>
+                  ) : null}
+                  {option.meta ? (
+                    <span className="text-xs text-[var(--as-muted-fg)]">{option.meta}</span>
+                  ) : null}
+                </span>
+              ) : null}
             </span>
-          ) : null}
-          {option.meta ? (
-            <span className="shrink-0 text-xs text-[var(--as-muted-fg)]">
-              {option.meta}
+          </>
+        ) : (
+          <>
+            <span className="flex min-w-0 flex-1 items-center gap-2 text-left">
+              {preview}
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate">{option.label}</span>
+                {option.description ? (
+                  <span className="truncate text-xs text-[var(--as-muted-fg)]">
+                    {option.description}
+                  </span>
+                ) : null}
+              </span>
+              {option.badge ? (
+                <span className="shrink-0 rounded-full bg-[var(--as-secondary)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--as-secondary-fg)]">
+                  {option.badge}
+                </span>
+              ) : null}
+              {option.meta ? (
+                <span className="shrink-0 text-xs text-[var(--as-muted-fg)]">
+                  {option.meta}
+                </span>
+              ) : null}
             </span>
-          ) : null}
-        </span>
-        {isSelected ? (
-          <Check className="size-4 shrink-0 text-[var(--as-primary)]" aria-hidden />
-        ) : null}
+            {check}
+          </>
+        )}
       </div>,
     )
   })
@@ -154,7 +211,10 @@ function ComboboxList({
     <div
       id={id}
       role="listbox"
-      className={cn('max-h-60 overflow-y-auto p-1', listClassName)}
+      aria-activedescendant={activeIndex >= 0 ? `${id}-opt-${activeIndex}` : undefined}
+      tabIndex={-1}
+      style={grid ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}
+      className={cn('max-h-60 overflow-y-auto p-1 outline-none', grid && 'grid gap-1', listClassName)}
     >
       {loading ? (
         <div className="flex items-center gap-2 px-2 py-3 text-sm text-[var(--as-muted-fg)]">
@@ -190,6 +250,9 @@ interface ComboboxPanelProps {
   loadingLabel?: string
   multi?: boolean
   panelClassName?: string
+  layout?: 'list' | 'grid'
+  gridColumns?: number
+  hideSearch?: boolean
 }
 
 const ComboboxPanel = React.forwardRef<HTMLDivElement, ComboboxPanelProps>(
@@ -212,7 +275,13 @@ const ComboboxPanel = React.forwardRef<HTMLDivElement, ComboboxPanelProps>(
     loadingLabel,
     multi,
     panelClassName,
+    layout = 'list',
+    gridColumns = 2,
+    hideSearch = false,
   } = props
+
+  const grid = layout === 'grid'
+  const columns = Math.max(1, gridColumns)
 
   const nextEnabled = React.useCallback(
     (from: number, delta: 1 | -1) => {
@@ -230,13 +299,47 @@ const ComboboxPanel = React.forwardRef<HTMLDivElement, ComboboxPanelProps>(
     [options],
   )
 
-  const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+  const moveEnabled = React.useCallback(
+    (from: number, delta: number) => {
+      if (options.length === 0) {
+        return from
+      }
+      if (from < 0) {
+        if (delta >= 0) {
+          return options.findIndex((option) => !option.disabled)
+        }
+        for (let index = options.length - 1; index >= 0; index--) {
+          if (!options[index]?.disabled) {
+            return index
+          }
+        }
+        return from
+      }
+      let index = from + delta
+      while (index >= 0 && index < options.length) {
+        if (!options[index]?.disabled) {
+          return index
+        }
+        index += delta > 0 ? 1 : -1
+      }
+      return from
+    },
+    [options],
+  )
+
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'ArrowDown') {
       event.preventDefault()
-      setActiveIndex(nextEnabled(activeIndex, 1))
+      setActiveIndex(grid ? moveEnabled(activeIndex, columns) : nextEnabled(activeIndex, 1))
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
-      setActiveIndex(nextEnabled(activeIndex, -1))
+      setActiveIndex(grid ? moveEnabled(activeIndex, -columns) : nextEnabled(activeIndex, -1))
+    } else if (grid && event.key === 'ArrowRight') {
+      event.preventDefault()
+      setActiveIndex(moveEnabled(activeIndex, 1))
+    } else if (grid && event.key === 'ArrowLeft') {
+      event.preventDefault()
+      setActiveIndex(moveEnabled(activeIndex, -1))
     } else if (event.key === 'Home') {
       event.preventDefault()
       setActiveIndex(options.findIndex((option) => !option.disabled))
@@ -266,36 +369,51 @@ const ComboboxPanel = React.forwardRef<HTMLDivElement, ComboboxPanelProps>(
       onOpenAutoFocus={(event) => {
         event.preventDefault()
         const panel = event.currentTarget as HTMLElement | null
-        const input = panel?.querySelector('input')
-        if (input instanceof HTMLInputElement) {
-          input.focus()
+        if (!hideSearch) {
+          const input = panel?.querySelector('input')
+          if (input instanceof HTMLInputElement) {
+            input.focus()
+            return
+          }
+        }
+        const listbox = panel?.querySelector('[role="listbox"]')
+        if (listbox instanceof HTMLElement) {
+          listbox.focus()
+        } else {
+          panel?.focus()
         }
       }}
+      onKeyDown={onKeyDown}
+      tabIndex={-1}
       className={cn(
-        'as-anim-pop pointer-events-auto z-[var(--as-z-popover)] w-[var(--radix-popover-trigger-width)] min-w-48 overflow-hidden rounded-[var(--as-radius-lg)] border border-[var(--as-border)] bg-[var(--as-surface-raised)] text-[var(--as-fg)] shadow-[var(--as-shadow-3)]',
+        'as-anim-pop pointer-events-auto z-[var(--as-z-popover)] overflow-hidden rounded-[var(--as-radius-lg)] border border-[var(--as-border)] bg-[var(--as-surface-raised)] text-[var(--as-fg)] shadow-[var(--as-shadow-3)] focus-visible:outline-none',
+        grid
+          ? 'w-auto min-w-72 max-w-[min(28rem,calc(100vw-1rem))]'
+          : 'w-[var(--radix-popover-trigger-width)] min-w-48',
         panelClassName,
       )}
       data-as="combobox-panel"
     >
-      <div className="flex items-center gap-2 border-b border-[var(--as-border)] p-2">
-        <Search className="size-4 shrink-0 text-[var(--as-muted-fg)]" aria-hidden />
-        <input
-          type="text"
-          role="combobox"
-          aria-expanded="true"
-          aria-controls={listId}
-          aria-activedescendant={activeIndex >= 0 ? `${listId}-opt-${activeIndex}` : undefined}
-          aria-label={searchLabel}
-          placeholder={searchPlaceholder}
-          className="h-7 w-full bg-transparent text-sm outline-none placeholder:text-[var(--as-muted-fg)]"
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value)
-            setActiveIndex(options.findIndex((option) => !option.disabled))
-          }}
-          onKeyDown={onKeyDown}
-        />
-      </div>
+      {!hideSearch ? (
+        <div className="flex items-center gap-2 border-b border-[var(--as-border)] p-2">
+          <Search className="size-4 shrink-0 text-[var(--as-muted-fg)]" aria-hidden />
+          <input
+            type="text"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-activedescendant={activeIndex >= 0 ? `${listId}-opt-${activeIndex}` : undefined}
+            aria-label={searchLabel}
+            placeholder={searchPlaceholder}
+            className="h-7 w-full bg-transparent text-sm outline-none placeholder:text-[var(--as-muted-fg)]"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value)
+              setActiveIndex(options.findIndex((option) => !option.disabled))
+            }}
+          />
+        </div>
+      ) : null}
       <ComboboxList
         id={listId}
         options={options}
@@ -306,6 +424,8 @@ const ComboboxPanel = React.forwardRef<HTMLDivElement, ComboboxPanelProps>(
         emptyLabel={emptyLabel}
         loading={loading}
         loadingLabel={loadingLabel}
+        layout={layout}
+        gridColumns={columns}
       />
       {multi ? (
         <div className="sr-only" role="status">
@@ -342,6 +462,9 @@ export interface ComboboxProps {
   id?: string
   className?: string
   panelClassName?: string
+  layout?: 'list' | 'grid'
+  gridColumns?: number
+  hideSearch?: boolean
 }
 
 export const Combobox = React.forwardRef<HTMLButtonElement, ComboboxProps>(function Combobox(
@@ -368,6 +491,9 @@ export const Combobox = React.forwardRef<HTMLButtonElement, ComboboxProps>(funct
     id: idProp,
     className,
     panelClassName,
+    layout = 'list',
+    gridColumns = 2,
+    hideSearch = false,
   },
   ref,
 ) {
@@ -432,7 +558,18 @@ export const Combobox = React.forwardRef<HTMLButtonElement, ComboboxProps>(funct
             >
               <span className="flex min-w-0 flex-1 items-center gap-2 text-left">
                 {selectedOption ? (
-                  <span className="truncate font-medium">{selectedOption.label}</span>
+                  <>
+                    {selectedOption.preview ? (
+                      <span
+                        aria-hidden="true"
+                        data-as="combobox-trigger-preview"
+                        className="flex h-7 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[var(--as-radius-sm)] bg-[var(--as-secondary)] [&_img]:h-full [&_img]:w-full [&_img]:object-contain"
+                      >
+                        {selectedOption.preview}
+                      </span>
+                    ) : null}
+                    <span className="truncate font-medium">{selectedOption.label}</span>
+                  </>
                 ) : (
                   <span className="text-[var(--as-muted-fg)]">{placeholder}</span>
                 )}
@@ -485,6 +622,9 @@ export const Combobox = React.forwardRef<HTMLButtonElement, ComboboxProps>(funct
               loading={loading}
               loadingLabel={loadingLabel}
               panelClassName={panelClassName}
+              layout={layout}
+              gridColumns={gridColumns}
+              hideSearch={hideSearch}
             />
           ) : null}
         </PopoverPrimitive.Portal>
@@ -517,10 +657,14 @@ export interface ComboboxMultiProps {
   onSearchChange?: (term: string) => void
   onOpenChange?: (open: boolean) => void
   label?: string
+  hideLabel?: boolean
   error?: string
   id?: string
   className?: string
   panelClassName?: string
+  layout?: 'list' | 'grid'
+  gridColumns?: number
+  hideSearch?: boolean
 }
 
 export const ComboboxMulti = React.forwardRef<HTMLButtonElement, ComboboxMultiProps>(
@@ -542,10 +686,14 @@ export const ComboboxMulti = React.forwardRef<HTMLButtonElement, ComboboxMultiPr
       onSearchChange,
       onOpenChange,
       label,
+      hideLabel = false,
       error,
       id: idProp,
       className,
       panelClassName,
+      layout = 'list',
+      gridColumns = 2,
+      hideSearch = false,
     },
     ref,
   ) {
@@ -588,7 +736,7 @@ export const ComboboxMulti = React.forwardRef<HTMLButtonElement, ComboboxMultiPr
 
     return (
       <div className={cn('flex w-full flex-col gap-1.5', className)}>
-        {label ? (
+        {label && !hideLabel ? (
           <label htmlFor={id} className="text-sm font-medium leading-none text-[var(--as-fg)]">
             {label}
           </label>
@@ -653,6 +801,9 @@ export const ComboboxMulti = React.forwardRef<HTMLButtonElement, ComboboxMultiPr
                 loadingLabel={loadingLabel}
                 multi
                 panelClassName={panelClassName}
+                layout={layout}
+                gridColumns={gridColumns}
+                hideSearch={hideSearch}
               />
             ) : null}
           </PopoverPrimitive.Portal>
