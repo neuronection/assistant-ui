@@ -2,9 +2,11 @@
 
 Popover-backed select with a search field, fuzzy filtering (via
 [`searchScore`](../guides/utilities.md#fuzzy-search-searchscore-fuzzyscore)),
-grouping, per-option badges and full keyboard navigation. Two flavors:
+grouping, per-option badges/previews and full keyboard navigation. Two flavors:
 `Combobox` (single) and `ComboboxMulti` (multi-select). Async mode: pass
-`onSearchChange` and own the filtering/fetching app-side.
+`onSearchChange` and own the filtering/fetching app-side. Pass
+`layout="grid"` for visual pickers with optional `gridColumns`; pass
+`hideSearch` for small fixed option sets where a search field is noise.
 
 Use `Combobox` as the family select primitive. There is no separate
 `SelectField`: pass `label` (visible field label wired to the trigger, or
@@ -23,7 +25,7 @@ import { Combobox, ComboboxMulti, type ComboboxOption } from '@neuronection/assi
 
 | prop | type | default | notes |
 |---|---|---|---|
-| `options` | `ComboboxOption[]` | — | `{ value, label, description?, group?, badge?, meta?, ariaLabel?, disabled? }` |
+| `options` | `ComboboxOption[]` | — | `{ value, label, description?, group?, badge?, meta?, ariaLabel?, disabled?, preview?, triggerPreview? }` — `preview` is a decorative React node (glyph, swatch, thumbnail) rendered in list rows, grid tiles and the selected single-select trigger; `triggerPreview` overrides the trigger slot with a compact variant when the tile preview is sized for a larger surface |
 | `value` | `string` | — | selected option value |
 | `onChange` | `(value: string) => void` | — | also fires `''` from the clear button |
 | `placeholder` | `string` | `'Select an option…'` | trigger text when empty |
@@ -44,12 +46,17 @@ import { Combobox, ComboboxMulti, type ComboboxOption } from '@neuronection/assi
 | `error` | `string` | — | `role="alert"` line + `aria-invalid` |
 | `id` | `string` | auto | on the trigger button |
 | `className` / `panelClassName` | `string` | — | wrapper / popover panel |
+| `layout` | `'list' \| 'grid'` | `'list'` | list rows or preview-tile grid; grid uses 2-D arrow-key navigation, sizes the panel to the trigger (minimum 18rem, maximum 36rem) and allows taller lists (`max-h-[min(60vh,30rem)]`) so multi-row preview tiles fit without clipping |
+| `gridColumns` | `number` | `2` | column count for `layout="grid"` |
+| `hideSearch` | `boolean` | `false` | omit the search field; focus lands on the listbox and Arrow/Home/End/Enter keep working |
 
 ## props — ComboboxMulti
 
 Same as `Combobox` except `value: string[]`, `onChange(value: string[])`,
 plus `maxTriggerLabels?: number` (default `3` — beyond that the trigger
-summarizes `N selected`). Selecting an option does not close the panel.
+summarizes `N selected`) and `hideLabel` (keep `label` as the accessible
+name without rendering it visibly). Selecting an option does not close the
+panel.
 
 ## controlled contract
 
@@ -67,6 +74,18 @@ summarizes `N selected`). Selecting an option does not close the panel.
   names come from the visible text plus `label`/`placeholder` exactly as
   before. `localeOptions()` from the `languages` subpath supplies
   `English — nativeName` for every locale.
+- `preview` is decorative chrome: the component wraps it in an
+  `aria-hidden` slot (`data-as="combobox-option-preview"`, and
+  `data-as="combobox-trigger-preview"` once selected), so the accessible name
+  still comes from `label`/`ariaLabel` + `description`. `triggerPreview`
+  replaces only the selected-trigger node for tiles whose preview is too
+  large for the 3rem trigger slot. In grid layout each tile stacks preview,
+  label, description and optional badge/meta.
+- Scrollable lists show decorative top/bottom edge fades
+  (`data-as="scroll-fade-top"` / `data-as="scroll-fade-bottom"`,
+  `aria-hidden` + `pointer-events-none`, painted with
+  `--as-surface-raised` → transparent) only when the list can scroll in that
+  direction.
 
 ## labels & i18n
 
@@ -122,16 +141,36 @@ realistic — async search against an app endpoint:
 />
 ```
 
+visual grid picker:
+
+```tsx
+<Combobox
+  label={t('settings.hudStyle')}
+  options={[
+    { value: 'card', label: t('hud.card'), description: t('hud.cardHint'), preview: <CardGlyph /> },
+    { value: 'edge', label: t('hud.edge'), description: t('hud.edgeHint'), preview: <EdgeGlyph /> },
+    { value: 'dot', label: t('hud.dot'), description: t('hud.dotHint'), preview: <DotGlyph /> },
+  ]}
+  value={style}
+  onChange={setStyle}
+  layout="grid"
+  gridColumns={3}
+  hideSearch
+/>
+```
+
 ## accessibility
 
 See [accessibility.md](../accessibility.md#composite-widgets): combobox +
 listbox + `option` roles, `aria-selected`, `aria-activedescendant`, groups,
 ArrowUp/Down/Home/End/Enter/Escape contract, disabled options skipped,
-Escape restores focus to the trigger, clear button empties. When an option
-carries `ariaLabel`, the row and the selected single-select trigger use it
-as the accessible name (asserted in `tests/combobox.test.tsx`).
-`ComboboxMulti` keeps the listbox open on Enter and announces the option
-count via a live region.
+Escape restores focus to the trigger, clear button empties. Grid layout adds
+ArrowLeft/ArrowRight and vertical steps by `gridColumns`; with `hideSearch`
+focus lands on the listbox (`aria-activedescendant` lives there) and the
+same keyboard contract applies. When an option carries `ariaLabel`, the row
+and the selected single-select trigger use it as the accessible name
+(asserted in `tests/combobox.test.tsx`). `ComboboxMulti` keeps the listbox
+open on Enter and announces the option count via a live region.
 
 ## related
 

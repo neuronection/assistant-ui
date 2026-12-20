@@ -72,6 +72,19 @@ describe('PopoverButton', () => {
     expect(screen.queryByText('Panel body')).not.toBeInTheDocument()
   })
 
+  it('forwards collisionPadding to the popover content', async () => {
+    const user = userEvent.setup()
+    render(
+      <PopoverButton label="Options" trigger={<Settings aria-hidden />} collisionPadding={20}>
+        <p>Panel body</p>
+      </PopoverButton>,
+    )
+    await user.click(screen.getByRole('button', { name: 'Options' }))
+    const panel = await screen.findByRole('dialog', { name: 'Options' })
+    expect(panel.getAttribute('data-side')).toBeTruthy()
+    expect(screen.getByText('Panel body')).toBeInTheDocument()
+  })
+
   it('open panel has no axe violations', async () => {
     const user = userEvent.setup()
     const { container } = render(

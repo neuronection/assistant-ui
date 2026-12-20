@@ -1,3 +1,4 @@
+import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -52,6 +53,23 @@ describe('Button', () => {
     )
     const link = screen.getByRole('link', { name: 'Link' })
     expect(link.className).toContain('inline-flex')
+    expect(link).not.toHaveAttribute('type')
+  })
+
+  it('defaults to type="button" so it never submits a surrounding form', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn((event: React.FormEvent) => event.preventDefault())
+    render(
+      <form onSubmit={onSubmit}>
+        <Button>Cancel</Button>
+        <Button type="submit">Save</Button>
+      </form>,
+    )
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveAttribute('type', 'button')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(onSubmit).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(onSubmit).toHaveBeenCalledOnce()
   })
 
   it('is keyboard operable', async () => {

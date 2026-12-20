@@ -3,6 +3,7 @@ import { LayoutGrid, Plus, Search, X, type LucideIcon } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { Portal } from '../portal/Portal'
 import { Spinner } from '../spinner/Spinner'
+import { ScrollEdgeFades, useScrollFade } from '../../lib/scrollFade'
 import { PickerBrowseModal, type PickerBrowseModalProps } from './PickerBrowseModal'
 import {
   optionMatchesQuery,
@@ -92,6 +93,7 @@ export const MultiSelectPicker = React.forwardRef<
   const [activeIndex, setActiveIndex] = React.useState(0)
   const [browseOpen, setBrowseOpen] = React.useState(false)
   const [popperRect, setPopperRect] = React.useState<DOMRect | null>(null)
+  const { ref: scrollRef, edges, onScroll } = useScrollFade<HTMLDivElement>()
 
   const isServer = Boolean(onSearch)
   const queryLongEnough = query.trim().length >= minQueryLength
@@ -268,17 +270,23 @@ export const MultiSelectPicker = React.forwardRef<
       {showList && popperRect ? (
         <Portal>
           <div
-            id={listId}
-            role="listbox"
-            aria-label={resolved.inputLabel}
-            data-as="picker-listbox"
-            className="fixed z-[var(--as-z-popover)] max-h-60 overflow-y-auto rounded-[var(--as-radius-lg)] border border-[var(--as-border)] bg-[var(--as-surface-raised)] p-1 text-[var(--as-fg)] shadow-[var(--as-shadow-3)]"
+            data-as="picker-panel"
+            className="fixed z-[var(--as-z-popover)] rounded-[var(--as-radius-lg)] border border-[var(--as-border)] bg-[var(--as-surface-raised)] text-[var(--as-fg)] shadow-[var(--as-shadow-3)]"
             style={{
               top: popperRect.bottom + 4,
               left: popperRect.left,
               width: popperRect.width,
             }}
           >
+            <div
+              ref={scrollRef}
+              onScroll={onScroll}
+              id={listId}
+              role="listbox"
+              aria-label={resolved.inputLabel}
+              data-as="picker-listbox"
+              className="max-h-60 overflow-y-auto p-1"
+            >
             {searching && results.length === 0 ? (
               <div className="flex items-center gap-2 px-2 py-3 text-sm text-[var(--as-muted-fg)]">
                 <Spinner />
@@ -314,6 +322,8 @@ export const MultiSelectPicker = React.forwardRef<
                 </div>
               ))
             )}
+            </div>
+            <ScrollEdgeFades edges={edges} />
           </div>
         </Portal>
       ) : null}

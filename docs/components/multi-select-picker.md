@@ -240,6 +240,12 @@ const pickedHere = matching.filter((entry) => selected.has(entry.id)).length
 />
 ```
 
+## scroll edges
+
+The type-ahead listbox (`data-as="picker-listbox"`) shows decorative
+top/bottom gradient fades only while it can scroll in that direction; the
+fades are `aria-hidden` and `pointer-events-none`.
+
 ## accessibility
 
 See the [accessibility matrix](../accessibility.md#multi-select-picker): the

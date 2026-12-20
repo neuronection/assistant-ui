@@ -31,6 +31,9 @@ Key semantic tokens: `--as-primary(-fg)`, `--as-secondary(-fg)`,
 them in `theme.css` when your app chrome sits above the default 50),
 `--as-radius(-sm/-lg/-xl)`, `--as-font-sans/mono`,
 `--as-shadow-1/2/3/float` (`float` is the composer/raised-card elevation).
+Scrollbars use `--as-scrollbar-size`, `--as-scrollbar-thumb(-hover/-active)`
+and `--as-scrollbar-track`; the default thumb is a translucent mix of
+`--as-fg` so it follows light/dark theme remaps automatically.
 
 ## Motion tokens
 

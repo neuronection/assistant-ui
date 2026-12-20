@@ -60,7 +60,10 @@
     --as-font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
     --as-font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', monospace;
 
-    --as-scrollbar-thumb: var(--as-muted);
+    --as-scrollbar-size: 8px;
+    --as-scrollbar-thumb: color-mix(in oklab, var(--as-fg) 24%, transparent);
+    --as-scrollbar-thumb-hover: color-mix(in oklab, var(--as-fg) 38%, transparent);
+    --as-scrollbar-thumb-active: color-mix(in oklab, var(--as-fg) 48%, transparent);
     --as-scrollbar-track: transparent;
 
     --as-shadow-1: 0 1px 2px 0 oklch(0 0 0 / 0.04), 0 1px 3px 0 oklch(0 0 0 / 0.03);
@@ -744,13 +747,8 @@
   }
 }
 
-/* transcript (plan 100 S5): thin themed scrollbar (progressive
-   enhancement — silently absent where unsupported) + top fade mask
-   while the thread is scrolled under the header. */
-[data-as='chat-transcript'] > [role='log'] {
-  scrollbar-width: thin;
-  scrollbar-color: var(--as-scrollbar-thumb) var(--as-scrollbar-track);
-}
+/* transcript (plan 100 S5): top fade mask while the thread is scrolled
+   under the header; the family scrollbar styling applies globally. */
 
 /* chat page surface (plan 102): one whisper of the AI accent behind the
    header instead of a flat rectangle. Purely decorative, no layout. */
@@ -936,5 +934,52 @@
 
   .react-flow__edge-text {
     fill: var(--as-muted-fg);
+  }
+}
+
+/* Family scrollbars: one slim, arrow-less pill across every window and app
+   importing styles.css. Chromium/Electron/Safari use the WebKit pseudo
+   elements (an 8 px hit lane with a 4 px painted pill); Firefox gets the
+   standard thin/color contract. */
+@supports selector(::-webkit-scrollbar) {
+  *::-webkit-scrollbar {
+    width: var(--as-scrollbar-size);
+    height: var(--as-scrollbar-size);
+  }
+
+  *::-webkit-scrollbar-track {
+    background: var(--as-scrollbar-track);
+  }
+
+  *::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-color: var(--as-scrollbar-thumb);
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--as-scrollbar-thumb-hover);
+  }
+
+  *::-webkit-scrollbar-thumb:active {
+    background-color: var(--as-scrollbar-thumb-active);
+  }
+
+  *::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--as-scrollbar-thumb) var(--as-scrollbar-track);
   }
 }
