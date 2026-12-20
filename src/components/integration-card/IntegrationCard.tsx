@@ -42,6 +42,7 @@ export interface IntegrationCardLabels {
   restoreLabel?: string
   removeLabel?: string
   enabledAriaLabel?: string
+  openLabel?: string
 }
 
 export interface IntegrationCardProps {
@@ -58,6 +59,8 @@ export interface IntegrationCardProps {
   onRestore?: (extension: IntegrationExtensionView) => void
   onRemove?: (extension: IntegrationExtensionView) => void
   onApplyUpdate?: (extension: IntegrationExtensionView) => void
+  /** Whole-card activation (opens the extension's detail/edit view); inner header/action controls stay above the overlay. */
+  onOpen?: (extension: IntegrationExtensionView) => void
   /** Top-right identity-row actions (quick toggles, overflow menus). */
   headerActions?: React.ReactNode
   /** Full control over the action row; the default buttons are replaced. */
@@ -82,6 +85,7 @@ export const IntegrationCard = React.forwardRef<HTMLDivElement, IntegrationCardP
       onRestore,
       onRemove,
       onApplyUpdate,
+      onOpen,
       headerActions,
       renderActions,
       icon: Icon,
@@ -109,6 +113,7 @@ export const IntegrationCard = React.forwardRef<HTMLDivElement, IntegrationCardP
         restoreLabel: labels?.restoreLabel ?? 'Restore',
         removeLabel: labels?.removeLabel ?? 'Remove',
         enabledAriaLabel: labels?.enabledAriaLabel ?? `Enable ${extension.name}`,
+        openLabel: labels?.openLabel ?? `Open ${extension.name}`,
       }),
       [labels, extension.name],
     )
@@ -138,6 +143,7 @@ export const IntegrationCard = React.forwardRef<HTMLDivElement, IntegrationCardP
         data-origin-class={extension.originClass}
         className={cn(
           'rounded-[var(--as-radius)] border border-[var(--as-border)] bg-[var(--as-surface)] p-4',
+          onOpen && 'relative cursor-pointer transition-colors hover:border-[var(--as-primary)]/40',
           className,
         )}
       >
@@ -177,7 +183,7 @@ export const IntegrationCard = React.forwardRef<HTMLDivElement, IntegrationCardP
           {headerActions ? (
             <div
               data-as="integration-card-header-actions"
-              className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5"
+              className="relative z-10 ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1.5"
             >
               {headerActions}
             </div>
@@ -231,7 +237,7 @@ export const IntegrationCard = React.forwardRef<HTMLDivElement, IntegrationCardP
         {children ? <div className="mt-3">{children}</div> : null}
 
         {renderActions || hasDefaultActions ? (
-          <div data-as="integration-card-actions" className="mt-3 flex flex-wrap items-center gap-1.5">
+          <div data-as="integration-card-actions" className="relative z-10 mt-3 flex flex-wrap items-center gap-1.5">
             {renderActions ? (
               renderActions(extension)
             ) : (
@@ -276,6 +282,16 @@ export const IntegrationCard = React.forwardRef<HTMLDivElement, IntegrationCardP
               </>
             )}
           </div>
+        ) : null}
+
+        {onOpen ? (
+          <button
+            type="button"
+            data-as="integration-card-open"
+            aria-label={t.openLabel}
+            onClick={() => onOpen(extension)}
+            className="absolute inset-0 z-0 cursor-pointer rounded-[var(--as-radius)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+          />
         ) : null}
       </div>
     )

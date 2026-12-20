@@ -31,6 +31,7 @@ import { IntegrationCard } from '@neuronection/assistant-ui/integration-card'
   `onPark?(extension)` / `onRestore?(extension)` / `onRemove?(extension)` /
   `onApplyUpdate?(extension)` — each button renders only when its callback is
   provided (Apply update only when `update.state === 'available'`).
+- `onOpen?(extension)` — makes the whole card clickable: renders a stretched overlay button (`data-as="integration-card-open"`, labelled by `labels.openLabel`, default `Open <name>`) above the card content while header actions and the footer action row stay above it via z-index. The card gets a pointer cursor and hover border affordance.
 - `headerActions?: ReactNode` — top-right controls rendered in the identity row (quick toggles, overflow menus); the footer action row is omitted when neither `headerActions` is meant to replace it via `renderActions` nor any default action callback is present. Styling hooks: `data-as="integration-card-header-actions"` / `data-as="integration-card-actions"`.
 - `renderActions?(extension)` — replaces the default action row.
 - `icon?: LucideIcon` — optional identity icon (props, conservative default:

@@ -69,6 +69,32 @@ describe('IntegrationCard', () => {
     expect(drift.textContent).toContain('digest drift')
   })
 
+  it('activates the whole card through the open overlay while header actions stay independent', async () => {
+    const user = userEvent.setup()
+    const onOpen = vi.fn()
+    const onQuick = vi.fn()
+    const { container } = render(
+      <IntegrationCard
+        extension={extension()}
+        onOpen={onOpen}
+        labels={{ openLabel: 'Open Example' }}
+        headerActions={
+          <button type="button" onClick={onQuick}>
+            Quick
+          </button>
+        }
+      />,
+    )
+    const open = screen.getByRole('button', { name: 'Open Example' })
+    expect(open.getAttribute('data-as')).toBe('integration-card-open')
+    await user.click(open)
+    expect(onOpen).toHaveBeenCalledWith(extension())
+    await user.click(screen.getByRole('button', { name: 'Quick' }))
+    expect(onQuick).toHaveBeenCalledTimes(1)
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('[data-as="integration-card"]')?.className).toContain('cursor-pointer')
+  })
+
   it('renders header actions in the identity row and skips an empty footer row', async () => {
     const user = userEvent.setup()
     const onQuick = vi.fn()
