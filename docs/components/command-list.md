@@ -157,6 +157,13 @@ const featureMap: CommandGroup[] = [
 />
 ```
 
+## scroll edges
+
+The listbox shows decorative top/bottom gradient fades
+(`data-as="scroll-fade-top"` / `data-as="scroll-fade-bottom"`) only while it
+can scroll in that direction; they are `aria-hidden` and
+`pointer-events-none`.
+
 ## accessibility
 
 See [accessibility.md](../accessibility.md#composite-widgets): combobox +

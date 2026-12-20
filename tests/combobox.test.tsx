@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'jest-axe'
 import { Combobox, ComboboxMulti, type ComboboxOption } from '../src/components/combobox/Combobox'
@@ -119,6 +119,39 @@ describe('Combobox (single)', () => {
     await user.type(search, 'l')
     expect(onSearchChange).toHaveBeenLastCalledWith('l')
     expect(screen.getByText('Loading…')).toBeInTheDocument()
+  })
+
+  it('shows gradient edge fades only when the list can scroll in that direction', async () => {
+    const user = userEvent.setup()
+    render(<SingleDemo />)
+    await user.click(screen.getByRole('combobox'))
+    const listbox = await screen.findByRole('listbox')
+    let scrollTop = 0
+    Object.defineProperty(listbox, 'scrollTop', {
+      configurable: true,
+      get: () => scrollTop,
+      set: (value: number) => {
+        scrollTop = value
+      },
+    })
+    Object.defineProperty(listbox, 'clientHeight', { configurable: true, value: 100 })
+    Object.defineProperty(listbox, 'scrollHeight', { configurable: true, value: 300 })
+    fireEvent.scroll(listbox)
+    expect(document.querySelector('[data-as="scroll-fade-top"]')).toBeNull()
+    expect(document.querySelector('[data-as="scroll-fade-bottom"]')).toBeTruthy()
+    scrollTop = 80
+    fireEvent.scroll(listbox)
+    expect(document.querySelector('[data-as="scroll-fade-top"]')).toBeTruthy()
+    expect(document.querySelector('[data-as="scroll-fade-bottom"]')).toBeTruthy()
+    scrollTop = 200
+    fireEvent.scroll(listbox)
+    expect(document.querySelector('[data-as="scroll-fade-top"]')).toBeTruthy()
+    expect(document.querySelector('[data-as="scroll-fade-bottom"]')).toBeNull()
+    Object.defineProperty(listbox, 'scrollHeight', { configurable: true, value: 100 })
+    scrollTop = 0
+    fireEvent.scroll(listbox)
+    expect(document.querySelector('[data-as="scroll-fade-top"]')).toBeNull()
+    expect(document.querySelector('[data-as="scroll-fade-bottom"]')).toBeNull()
   })
 
   it('open state has no axe violations', async () => {

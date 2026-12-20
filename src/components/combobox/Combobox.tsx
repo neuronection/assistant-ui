@@ -4,6 +4,7 @@ import { Check, ChevronDown, Search, X } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { searchScore } from '../../lib/fuzzy'
 import { Spinner } from '../spinner/Spinner'
+import { ScrollEdgeFades, useScrollFade } from '../../lib/scrollFade'
 
 export interface ComboboxOption {
   value: string
@@ -96,6 +97,7 @@ function ComboboxList({
 }: ComboboxListProps) {
   const grid = layout === 'grid'
   const columns = Math.max(1, gridColumns)
+  const { ref: scrollRef, edges, onScroll } = useScrollFade<HTMLDivElement>()
   const rows: React.ReactNode[] = []
   let currentGroup: string | undefined
   options.forEach((option, index) => {
@@ -209,30 +211,35 @@ function ComboboxList({
     )
   })
   return (
-    <div
-      id={id}
-      role="listbox"
-      aria-activedescendant={activeIndex >= 0 ? `${id}-opt-${activeIndex}` : undefined}
-      tabIndex={-1}
-      style={grid ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}
-      className={cn(
-        'overflow-y-auto p-1 outline-none',
-        grid ? 'grid max-h-[min(60vh,30rem)] gap-1' : 'max-h-60',
-        listClassName,
-      )}
-    >
-      {loading ? (
-        <div className="flex items-center gap-2 px-2 py-3 text-sm text-[var(--as-muted-fg)]">
-          <Spinner />
-          {loadingLabel}
-        </div>
-      ) : options.length === 0 ? (
-        <div className="px-2 py-3 text-center text-sm text-[var(--as-muted-fg)]">
-          {emptyLabel}
-        </div>
-      ) : (
-        rows
-      )}
+    <div className="relative min-h-0">
+      <div
+        ref={scrollRef}
+        onScroll={onScroll}
+        id={id}
+        role="listbox"
+        aria-activedescendant={activeIndex >= 0 ? `${id}-opt-${activeIndex}` : undefined}
+        tabIndex={-1}
+        style={grid ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}
+        className={cn(
+          'overflow-y-auto p-1 outline-none',
+          grid ? 'grid max-h-[min(60vh,30rem)] gap-1' : 'max-h-60',
+          listClassName,
+        )}
+      >
+        {loading ? (
+          <div className="flex items-center gap-2 px-2 py-3 text-sm text-[var(--as-muted-fg)]">
+            <Spinner />
+            {loadingLabel}
+          </div>
+        ) : options.length === 0 ? (
+          <div className="px-2 py-3 text-center text-sm text-[var(--as-muted-fg)]">
+            {emptyLabel}
+          </div>
+        ) : (
+          rows
+        )}
+      </div>
+      <ScrollEdgeFades edges={edges} />
     </div>
   )
 }

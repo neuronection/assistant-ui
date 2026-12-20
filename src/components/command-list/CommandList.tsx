@@ -2,6 +2,7 @@ import * as React from 'react'
 import { Search, type LucideIcon } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { searchScore } from '../../lib/fuzzy'
+import { ScrollEdgeFades, useScrollFade } from '../../lib/scrollFade'
 
 export interface CommandItem {
   id: string
@@ -104,6 +105,7 @@ export const CommandList = React.forwardRef<HTMLInputElement, CommandListProps>(
     const [internalActiveId, setInternalActiveId] = React.useState<string | undefined>(undefined)
     const activeId = isControlled ? activeIdProp : internalActiveId
     const composingRef = React.useRef(false)
+    const { ref: scrollRef, edges, onScroll } = useScrollFade<HTMLDivElement>()
 
     const merged = {
       placeholder: labels?.placeholder ?? DEFAULT_LABELS.placeholder,
@@ -278,14 +280,17 @@ export const CommandList = React.forwardRef<HTMLInputElement, CommandListProps>(
             className="h-11 w-full min-w-0 bg-transparent text-sm text-[var(--as-fg)] outline-none placeholder:text-[var(--as-muted-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
           />
         </div>
-        <div
-          id={listId}
-          role="listbox"
-          aria-label={labels?.title ? undefined : merged.listLabel}
-          aria-labelledby={labels?.title ? titleId : undefined}
-          data-as="command-list-listbox"
-          className="max-h-80 overflow-y-auto p-1"
-        >
+        <div className="relative min-h-0">
+          <div
+            ref={scrollRef}
+            onScroll={onScroll}
+            id={listId}
+            role="listbox"
+            aria-label={labels?.title ? undefined : merged.listLabel}
+            aria-labelledby={labels?.title ? titleId : undefined}
+            data-as="command-list-listbox"
+            className="max-h-80 overflow-y-auto p-1"
+          >
           {filteredGroups.map((group, groupIndex) => {
             const headingId = `${autoId}-group-${groupIndex}`
             return (
@@ -364,6 +369,8 @@ export const CommandList = React.forwardRef<HTMLInputElement, CommandListProps>(
               </div>
             )
           })}
+          </div>
+          <ScrollEdgeFades edges={edges} />
         </div>
         {count === 0 ? (
           <div

@@ -81,6 +81,11 @@ panel.
   replaces only the selected-trigger node for tiles whose preview is too
   large for the 3rem trigger slot. In grid layout each tile stacks preview,
   label, description and optional badge/meta.
+- Scrollable lists show decorative top/bottom edge fades
+  (`data-as="scroll-fade-top"` / `data-as="scroll-fade-bottom"`,
+  `aria-hidden` + `pointer-events-none`, painted with
+  `--as-surface-raised` → transparent) only when the list can scroll in that
+  direction.
 
 ## labels & i18n
 
