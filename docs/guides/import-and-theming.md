@@ -87,7 +87,8 @@ Two tiers (see [../theming.md](../theming.md)):
   `--as-secondary(-fg)`, `--as-surface(-raised)`, `--as-border`, `--as-fg`,
   `--as-muted(-fg)`, `--as-success/warning/danger-fg`, `--as-ai-fg`,
   `--as-focus-ring`, `--as-overlay`, `--as-z-modal` / `--as-z-popover`,
-  `--as-radius(-sm/-lg)`, `--as-font-sans/mono`, `--as-shadow-1/2/3`.
+  `--as-radius(-sm/-lg)`, `--as-font-sans/mono`, `--as-shadow-1/2/3`,
+  `--as-scrollbar-size/thumb(-hover/-active)/track`.
 
 Components reference semantic tokens only. Apps re-map the semantic tier in
 `theme.css` to get their identity; dark mode is the same move under `.dark` /

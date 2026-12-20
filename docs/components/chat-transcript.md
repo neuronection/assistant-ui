@@ -4,7 +4,7 @@ The conversation list: `role="log"` semantics, polite screen-reader
 announcements on assistant turn completion (never per token),
 stick-to-bottom auto-scroll with an unread-counting jump-to-latest pill,
 optional consecutive-message grouping, a top fade mask while scrolled
-into the thread, thin themed scrollbars, and optional virtualization for
+into the thread, the family slim scrollbar, and optional virtualization for
 thousand-message threads.
 
 ## stick-to-bottom contract
@@ -59,7 +59,7 @@ scrolled away (`— N new messages` in its label; a `9+` badge chip beyond
 nine) and resets when the user returns to the bottom or clicks the pill.
 The pill slides up in (`--as-duration-slow`); the transcript shows a top
 fade mask (`data-fade-top`) once scrolled into the thread and uses thin
-scrollbars themed by `--as-scrollbar-thumb` / `--as-scrollbar-track`
+the family scrollbar tokens (`--as-scrollbar-size`, `--as-scrollbar-thumb(-hover/-active)`, `--as-scrollbar-track`)
 (both progressive enhancements).
 
 ## example (realistic)
