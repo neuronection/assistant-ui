@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 /** How a facet is interacted with. */
-export type FilterFacetKind = 'toggle' | 'single' | 'multi'
+export type FilterFacetKind = 'toggle' | 'single' | 'multi' | 'range'
 
 /** One selectable value inside a facet. `null` is the “not recorded” bucket. */
 export interface FilterOption {
@@ -37,6 +37,11 @@ export interface FilterFacet {
   countsState?: 'ready' | 'loading' | 'error'
   /** File under the bar's “More” disclosure. */
   hidden?: boolean
+  /** Range facet bounds/labels (kind='range'). */
+  min?: number
+  max?: number
+  step?: number
+  unit?: string
 }
 
 /** The current value of one facet. `null` is a real value, not a sentinel string. */
@@ -44,6 +49,7 @@ export type FilterValue =
   | { kind: 'toggle'; on: boolean }
   | { kind: 'single'; value: string | null }
   | { kind: 'multi'; include: (string | null)[]; exclude: (string | null)[] }
+  | { kind: 'range'; min: number | null; max: number | null }
 
 /** One applied-filter chip in a standalone removable row. */
 export interface FilterPillItem {

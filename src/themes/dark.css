@@ -1,0 +1,28 @@
+/* Canonical dark tokens for @neuronection/assistant-ui.
+   Import after the library stylesheet when your app uses a `.dark` class or
+   `[data-as-theme="dark"]` attribute. Mirrors the block in tokens.css. */
+[data-as-theme='dark'],
+.dark {
+  --as-primary: oklch(0.74 0.11 258);
+  --as-primary-fg: oklch(0.15 0.01 258);
+  --as-primary-tint: oklch(0.27 0.04 258);
+  --as-primary-on-tint: oklch(0.88 0.06 258);
+  --as-secondary: oklch(0.28 0.008 90);
+  --as-secondary-fg: oklch(0.96 0.005 90);
+  --as-surface: oklch(0.18 0.008 90);
+  --as-surface-raised: oklch(0.22 0.008 90);
+  --as-border: oklch(0.34 0.01 90);
+  --as-fg: oklch(0.96 0.005 90);
+  --as-muted: oklch(0.27 0.008 90);
+  --as-muted-fg: oklch(0.78 0.01 90);
+  --as-success: oklch(0.68 0.13 152);
+  --as-success-fg: oklch(0.14 0.02 152);
+  --as-warning: oklch(0.8 0.13 78);
+  --as-warning-fg: oklch(0.16 0.01 78);
+  --as-danger: oklch(0.7 0.16 27);
+  --as-danger-fg: oklch(0.15 0.01 27);
+  --as-ai: oklch(0.74 0.16 293);
+  --as-ai-fg: oklch(0.15 0.01 293);
+  --as-focus-ring: oklch(0.78 0.12 258);
+  --as-overlay: oklch(0 0 0 / 0.72);
+}

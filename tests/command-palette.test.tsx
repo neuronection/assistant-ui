@@ -152,3 +152,58 @@ describe('CommandPalette', () => {
     expect(await axe(document.body)).toHaveNoViolations()
   })
 })
+
+
+describe('CommandPalette async states', () => {
+  function renderPalette(props: Partial<React.ComponentProps<typeof CommandPalette>> = {}) {
+    return render(
+      <CommandPalette
+        open
+        onOpenChange={() => {}}
+        query=""
+        onQueryChange={() => {}}
+        groups={[]}
+        onSelect={() => {}}
+        {...props}
+      />,
+    )
+  }
+
+  it('announces loading with role=status and aria-busy', () => {
+    renderPalette({ loading: true, loadingLabel: 'Searching…' })
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent('Searching…')
+    expect(document.querySelector('[data-as="command-list"]')).toHaveAttribute('aria-busy', 'true')
+  })
+
+  it('shows an error with a retry button and custom empty state/header/footer', async () => {
+    const user = userEvent.setup()
+    const onRetry = vi.fn()
+    const { container, rerender, unmount } = renderPalette({
+      error: 'Boom',
+      onRetry,
+      header: <div>Header slot</div>,
+      footer: <div>Footer slot</div>,
+      size: 'xl',
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent('Boom')
+    expect(screen.getByText('Header slot')).toBeInTheDocument()
+    expect(screen.getByText('Footer slot')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(onRetry).toHaveBeenCalled()
+    rerender(
+      <CommandPalette
+        open
+        onOpenChange={() => {}}
+        query=""
+        onQueryChange={() => {}}
+        groups={[]}
+        onSelect={() => {}}
+        emptyState={<span>Nothing matches</span>}
+      />,
+    )
+    expect(screen.getByText('Nothing matches')).toBeInTheDocument()
+    expect(await axe(container)).toHaveNoViolations()
+    unmount()
+  })
+})

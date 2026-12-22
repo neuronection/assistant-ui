@@ -20,6 +20,8 @@ export interface ChatDrawerProps {
   resizeLabel?: string
   /** Accessible dialog name (visually hidden). Default "Chat". */
   title?: string
+  /** Optional accessible dialog description (visually hidden). */
+  description?: string
   /** Below this viewport width the drawer goes full-screen. Default 768. */
   fullScreenBreakpointPx?: number
   container?: HTMLElement | null
@@ -66,6 +68,7 @@ export const ChatDrawer = React.forwardRef<HTMLDivElement, ChatDrawerProps>(
       closeLabel = 'Close chat',
       resizeLabel = 'Resize chat panel',
       title = 'Chat',
+      description,
       fullScreenBreakpointPx = 768,
       container,
       overlayClassName,
@@ -165,6 +168,9 @@ export const ChatDrawer = React.forwardRef<HTMLDivElement, ChatDrawerProps>(
               </div>
             ) : null}
             <DialogPrimitive.Title className="sr-only">{title}</DialogPrimitive.Title>
+            {description ? (
+              <DialogPrimitive.Description className="sr-only">{description}</DialogPrimitive.Description>
+            ) : null}
             <div className="flex min-h-0 flex-1 flex-col">{panel}</div>
             <DialogPrimitive.Close
               aria-label={closeLabel}

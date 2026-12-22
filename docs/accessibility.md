@@ -240,3 +240,16 @@ behavior and focus restoration are listed **only where asserted**.
   catalog has an `aria-label` asserted through its accessible name in tests
   (e.g. "Clear", "Undo", "`Clear selection`", "`<removeLabel> — <name>`").
 | `TranslationProvidersPanel` | cards are the ProviderCard pattern: `⋯` actions menu is `aria-label`ed (`Actions for <name>`), badges carry text (engine, priority, disabled, no-key); the test result renders with the translated sample; the add flow is tiles (`role="group"`, buttons named by engine + chips) → a labelled form; form inputs carry accessible names from the catalog | Tab reaches add → cards → menu trigger in order; menu move items disable at list boundaries; save gates on the catalog's required fields (base URL for self-hosted engines, key for keyed engines on create); toggle/test/move/edit/delete each emit their event | clean (cards + probes, tiles step, form step, edit form) |
+
+## Data and forms
+
+| Module | ARIA pattern | Keyboard (asserted) | axe |
+| --- | --- | --- | --- |
+| `ScrollRegion` | `role="region"` with `aria-label` and `tabIndex=0` | focus reaches the region; Enter/arrow scroll semantics from the browser | clean |
+| `Pagination` | labelled `<nav>`, named prev/next buttons disabled at bounds; renders nothing at a single page | Enter/Space activates pager buttons | clean |
+| `DataTable` | native table + `aria-sort` on sortable headers; row/select-all checkboxes named; `ScrollRegion` focusable wrapper; loading `role="status"`, error `role="alert"` with Retry, empty text; optional mobile card list | Tab reaches scroll region, sort buttons and checkboxes; Enter/Space toggles sort and selection | clean (default, loading, error, empty, mobile) |
+| `Select` | native `<select>` + `<label htmlFor>`, `aria-invalid`, `aria-describedby` hint/error, error `role="alert"` | native select keyboard semantics | clean |
+| `Checkbox` | native checkbox + label, `aria-invalid`, `aria-describedby`, error `role="alert"` | Space toggles | clean |
+| `RadioGroup` | `role="radiogroup"` labelled by group label; native radios, `aria-describedby` hint/error | Arrow keys move between radios | clean |
+| `Tabs` | `role="tablist"` + `role="tab"` (`aria-selected`, roving `tabIndex`) + `role="tabpanel"` (`aria-labelledby`); `aria-orientation`; overflow-x scroll row | ArrowLeft/Right/Up/Down and Home/End move selection, skipping disabled tabs; Enter/Space activate | clean |
+| `CommandPalette` async states | loading `role="status"` + `aria-busy`, error `role="alert"` with Retry button, custom empty state node; header/footer slots | inherits `CommandList`; Retry is a native button | clean (loading, error, empty) |

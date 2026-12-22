@@ -1102,3 +1102,11 @@ export {
   type ToolAccessMatrixProps,
   type ToolAccessRisk,
 } from './components/tool-access-matrix'
+
+export { ScrollRegion, type ScrollRegionProps } from './components/scroll-region'
+export { Pagination, type PaginationLabels, type PaginationProps } from './components/pagination'
+export { DataTable, type DataTableColumn, type DataTableDensity, type DataTableLabels, type DataTableProps, type DataTableSort, type DataTableSortDirection } from './components/data-table'
+export { Select, type SelectProps } from './components/select'
+export { Checkbox, type CheckboxProps } from './components/checkbox'
+export { RadioGroup, type RadioGroupProps, type RadioOption } from './components/radio-group'
+export { Tabs, type TabItem, type TabsProps } from './components/tabs'

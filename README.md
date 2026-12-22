@@ -159,6 +159,9 @@ Visual reference: [gallery](https://neuronection.github.io/assistant-ui/).
 | [`portal`](./docs/components/portal.md) / [`theme-scope`](./docs/components/theme-scope.md) / tokens | `Portal` · `ThemeScope` · [token name lists + types](./docs/guides/utilities.md#tokens-entry-point) | [stories](https://neuronection.github.io/assistant-ui/?story=tokens--semantic-tokens) |
 | [`logo`](./docs/components/logo.md) / [`about`](./docs/components/about.md) | `NeuronectionMark`, `NeuronectionWordmark`, `Career/Study/Health/DesktopMark` · `AboutPanel` + about-page building blocks (`AboutCard`, `AboutLinkList`, `FamilyBadge`, `SponsorCard`, …) | [stories](https://neuronection.github.io/assistant-ui/?story=about--health-about-page) |
 
+| [`data-table`](./docs/components/data-table.md) / [`scroll-region`](./docs/components/scroll-region.md) / [`pagination`](./docs/components/pagination.md) | `DataTable` (controlled sort/selection/density/data states/mobile cards) · `ScrollRegion` (focusable named scroller) · `Pagination` | [stories](https://neuronection.github.io/assistant-ui/?story=enterprise-kit--default) |
+| [`select`](./docs/components/select.md) / [`checkbox`](./docs/components/checkbox.md) / [`radio-group`](./docs/components/radio-group.md) / [`tabs`](./docs/components/tabs.md) | `Select` · `Checkbox` · `RadioGroup` · `Tabs` — labelled native form primitives and accessible tabs | [stories](https://neuronection.github.io/assistant-ui/?story=enterprise-kit--forms) |
+
 API rules: controlled-first, `className` merges (never replaces), `asChild`
 where it makes sense, refs forwarded everywhere, English label props with
 defaults (translate at call sites), icons as props. No fetching, no stores,

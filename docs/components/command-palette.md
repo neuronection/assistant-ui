@@ -89,3 +89,6 @@ composition, the inner `CommandList` keeps the combobox/listbox contract.
 
 [`CommandList`](./command-list.md), [`Modal`](./modal.md),
 [`ShortcutList`](./shortcut-list.md).
+
+
+Async/state props (additive): `loading`, `loadingLabel` (`role=status` + `aria-busy`), `error`, `onRetry`, `retryLabel`, `emptyState`, `header`, `footer`, `size`, `fullScreenOnMobile`.

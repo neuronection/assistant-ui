@@ -131,7 +131,7 @@ export const SettingsShell = React.forwardRef<HTMLDivElement, SettingsShellProps
                       className={cn(
                         'cursor-pointer px-3 py-2.5 text-start text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--as-focus-ring)]',
                         isActive
-                          ? 'bg-[color-mix(in_srgb,var(--as-primary)_12%,transparent)] font-bold text-[var(--as-primary)]'
+                          ? 'bg-[var(--as-primary-tint)] font-bold text-[var(--as-primary-on-tint)]'
                           : 'font-medium text-[var(--as-fg)] hover:bg-[var(--as-muted)]',
                       )}
                     >

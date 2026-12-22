@@ -170,3 +170,6 @@ on Escape. For form-in-modal shells prefer [`FormModal`](./form-modal.md).
 
 [`FormModal`](./form-modal.md), [`ConfirmationModal`](./confirmation-modal.md),
 [`Wizard`](./wizard.md), [`Portal`](./portal.md).
+
+
+Long localized titles/descriptions wrap (`break-words`, `leading-snug`, description `line-clamp-3`) instead of truncating; `PanelModal` headers wrap too.

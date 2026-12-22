@@ -1366,3 +1366,57 @@ describe('FilterRail', () => {
     expect(await openStateViolations()).toHaveNoViolations()
   })
 })
+
+
+describe('FilterBar intent + range facet', () => {
+  it('emits option intents when onIntent is supplied', async () => {
+    const user = userEvent.setup()
+    const onIntent = vi.fn()
+    const { createElement } = await import('react')
+    const { render: r } = await import('@testing-library/react')
+    const { FilterBar } = await import('../src/components/filters')
+    r(
+      createElement(FilterBar, {
+        facets: [
+          {
+            id: 'status',
+            label: 'Status',
+            kind: 'multi',
+            options: [{ value: 'active', label: 'Active' }],
+          },
+        ],
+        values: {},
+        onChange: () => {},
+        onClearAll: () => {},
+        activeCount: 0,
+        onIntent,
+        showActivePills: false,
+      }),
+    )
+    await user.click(screen.getByRole('button', { name: /Status/ }))
+    await user.click(screen.getByRole('checkbox', { name: /Active/ }))
+    expect(onIntent).toHaveBeenCalledWith('status', 'active', 'include')
+  })
+
+  it('renders a range facet with min/max inputs and apply/clear', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const { createElement } = await import('react')
+    const { render: r } = await import('@testing-library/react')
+    const { FacetChip } = await import('../src/components/filters')
+    r(
+      createElement(FacetChip, {
+        facet: { id: 'value', label: 'Value', kind: 'range', min: 0, max: 100, step: 1 },
+        value: { kind: 'range', min: null, max: null },
+        onValueChange: onChange,
+      }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Value' }))
+    await user.type(screen.getByLabelText('Min'), '10')
+    await user.type(screen.getByLabelText('Max'), '20')
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(onChange).toHaveBeenCalledWith({ kind: 'range', min: 10, max: 20 })
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(onChange).toHaveBeenLastCalledWith({ kind: 'range', min: null, max: null })
+  })
+})

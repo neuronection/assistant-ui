@@ -104,12 +104,12 @@ export const PanelModal = React.forwardRef<
                 {headerIcon}
                 <div className="min-w-0">
                   {title ? (
-                    <DialogPrimitive.Title className="truncate font-semibold text-[var(--as-fg)]">
+                    <DialogPrimitive.Title className="break-words font-semibold leading-snug text-[var(--as-fg)]">
                       {title}
                     </DialogPrimitive.Title>
                   ) : null}
                   {description ? (
-                    <ModalDescription className="truncate text-xs">{description}</ModalDescription>
+                    <ModalDescription className="line-clamp-2 break-words text-xs">{description}</ModalDescription>
                   ) : null}
                 </div>
               </div>

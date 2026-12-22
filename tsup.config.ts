@@ -1,6 +1,13 @@
 import { defineConfig, type Options } from 'tsup'
 
 export const entry: Record<string, string> = {
+  'tabs': 'src/components/tabs/index.ts',
+  'radio-group': 'src/components/radio-group/index.ts',
+  'checkbox': 'src/components/checkbox/index.ts',
+  'select': 'src/components/select/index.ts',
+  'data-table': 'src/components/data-table/index.ts',
+  'pagination': 'src/components/pagination/index.ts',
+  'scroll-region': 'src/components/scroll-region/index.ts',
   'index': 'src/index.ts',
   'tokens': 'src/tokens/tokens.ts',
   'ai-actions-dropdown': 'src/components/ai-actions-dropdown/index.ts',

@@ -295,3 +295,32 @@ describe('overlay positioning (TW3 collision guard)', () => {
     expect(panel.className).toMatch(/sm:m[xy]-auto/)
   })
 })
+
+
+describe('Modal long localized titles', () => {
+  it('wraps long titles/descriptions without clipping and stays axe-clean', async () => {
+    const user = userEvent.setup()
+    const { container } = render(
+      <Modal>
+        <ModalTrigger asChild>
+          <Button>Open long</Button>
+        </ModalTrigger>
+        <ModalContent>
+          <ModalHeader>
+            <ModalTitle>
+              {'Μια πολύ μακριά τοπικοποιημένη επικεφαλίδα διαλόγου που πρέπει να αναδιπλώνεται σε πολλές γραμμές'}
+            </ModalTitle>
+            <ModalDescription>
+              {'Eine sehr lange lokalisierte Beschreibung, die den Dialog nicht abschneiden darf und umbrechen muss.'}
+            </ModalDescription>
+          </ModalHeader>
+        </ModalContent>
+      </Modal>,
+    )
+    await user.click(screen.getByRole('button', { name: 'Open long' }))
+    const heading = await screen.findByRole('heading')
+    expect(heading.className).toMatch(/break-words/)
+    expect(heading.className).toMatch(/leading-snug/)
+    expect(await axe(container)).toHaveNoViolations()
+  })
+})

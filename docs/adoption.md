@@ -194,3 +194,19 @@ tarball, then restores the app manifest and lockfile. Use dev-link
 (`node scripts/dev-link.mjs link <app-dir>`) only for interactive dev
 server checks — app test suites need the tarball flow (see
 [local-development docs](https://github.com/neuronection/assistant-ui/blob/main/docs/local-development.md)).
+
+## Promotion candidates (HITL-UX-04 E hold)
+
+Per the 2026-12-22 HITL-UX-04 decision (option E), this branch builds and
+verifies the following primitives locally but does **not** promote them as a
+public release until HITL-UX-11 publish approval and second-app confirmation:
+
+- **Toast** (`UX-LIB-07`): still a promotion candidate; Health continues to use
+  its existing toast library until a second app confirms the library API.
+- **Settings kit** (`SettingRow` / `SourceBadge` / save bar) and
+  `PageHeader` / `AppShell`: documented candidates only; the family guideline's
+  "settings kit" refers to app-owned composition today, not an exported module.
+
+The canonical dark token sheet is shipped as `./themes/dark.css` (and in
+`styles.css`) with AA-tested primary/status/tint pairs; the global typography
+and target-size floor remains held per HITL-UX-02 option C.

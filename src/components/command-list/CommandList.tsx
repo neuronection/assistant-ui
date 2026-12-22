@@ -50,6 +50,14 @@ export interface CommandListProps {
   onActiveIdChange?: (id: string) => void
   /** Default `'select'` for inline lists; modal wrappers pass `'focus'`. */
   tabBehavior?: 'select' | 'focus'
+  /** Async state: shows a status region instead of an empty message. */
+  loading?: boolean
+  loadingLabel?: string
+  error?: React.ReactNode
+  onRetry?: () => void
+  retryLabel?: string
+  /** Custom empty state node (shown when no results and not loading/error). */
+  emptyState?: React.ReactNode
   className?: string
 }
 
@@ -94,6 +102,12 @@ export const CommandList = React.forwardRef<HTMLInputElement, CommandListProps>(
       activeId: activeIdProp,
       onActiveIdChange,
       tabBehavior = 'select',
+      loading = false,
+      loadingLabel = 'Loading…',
+      error,
+      onRetry,
+      retryLabel = 'Retry',
+      emptyState,
       className,
     },
     ref,
@@ -239,7 +253,11 @@ export const CommandList = React.forwardRef<HTMLInputElement, CommandListProps>(
     let itemIndex = -1
 
     return (
-      <div data-as="command-list" className={cn('flex flex-col', className)}>
+      <div
+        data-as="command-list"
+        aria-busy={loading || undefined}
+        className={cn('flex flex-col', className)}
+      >
         {labels?.title ? (
           <div
             id={titleId}
@@ -280,6 +298,32 @@ export const CommandList = React.forwardRef<HTMLInputElement, CommandListProps>(
             className="h-11 w-full min-w-0 bg-transparent text-sm text-[var(--as-fg)] outline-none placeholder:text-[var(--as-muted-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
           />
         </div>
+        {error ? (
+          <div
+            role="alert"
+            data-as="command-list-error"
+            className="flex flex-col items-center gap-2 px-3 py-6 text-center text-sm text-[var(--as-danger)]"
+          >
+            <span>{error}</span>
+            {onRetry ? (
+              <button
+                type="button"
+                onClick={onRetry}
+                className="rounded-[var(--as-radius-sm)] border border-[var(--as-border)] bg-[var(--as-surface)] px-2.5 py-1 text-xs font-semibold text-[var(--as-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--as-focus-ring)]"
+              >
+                {retryLabel}
+              </button>
+            ) : null}
+          </div>
+        ) : loading ? (
+          <div
+            role="status"
+            data-as="command-list-loading"
+            className="px-3 py-6 text-center text-sm text-[var(--as-muted-fg)]"
+          >
+            {loadingLabel}
+          </div>
+        ) : (
         <div className="relative min-h-0">
           <div
             ref={scrollRef}
@@ -372,13 +416,14 @@ export const CommandList = React.forwardRef<HTMLInputElement, CommandListProps>(
           </div>
           <ScrollEdgeFades edges={edges} />
         </div>
-        {count === 0 ? (
+        )}
+        {loading || error ? null : count === 0 ? (
           <div
             role="status"
             data-as="command-list-empty"
             className="px-3 py-6 text-center text-sm text-[var(--as-muted-fg)]"
           >
-            {merged.empty}
+            {emptyState ?? merged.empty}
           </div>
         ) : (
           <div

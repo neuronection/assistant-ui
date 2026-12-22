@@ -26,6 +26,8 @@
 
     --as-primary: var(--as-accent);
     --as-primary-fg: var(--as-tone-50);
+    --as-primary-tint: oklch(0.95 0.02 258);
+    --as-primary-on-tint: oklch(0.42 0.16 258);
     --as-secondary: var(--as-tone-100);
     --as-secondary-fg: var(--as-tone-900);
     --as-surface: var(--as-tone-50);
@@ -71,6 +73,38 @@
     --as-shadow-3: 0 4px 8px -2px oklch(0 0 0 / 0.06), 0 12px 24px -4px oklch(0 0 0 / 0.08);
     --as-shadow-pop: 0 0 0 1px oklch(0 0 0 / 0.04), 0 4px 12px -2px oklch(0 0 0 / 0.08), 0 16px 40px -8px oklch(0 0 0 / 0.14);
     --as-shadow-float: 0 0 0 1px oklch(0 0 0 / 0.03), 0 2px 6px -2px oklch(0 0 0 / 0.06), 0 14px 40px -18px oklch(0 0 0 / 0.22);
+  }
+}
+
+
+/* Canonical dark token sheet (HITL-UX-04 E / HITL-UX-02 C contrast-only).
+   Mirrors src/themes/dark.css; apps can import that file standalone or rely
+   on this rule for `.dark` / `[data-as-theme="dark"]`. */
+@layer theme {
+  [data-as-theme='dark'],
+  .dark {
+    --as-primary: oklch(0.74 0.11 258);
+    --as-primary-fg: oklch(0.15 0.01 258);
+    --as-primary-tint: oklch(0.27 0.04 258);
+    --as-primary-on-tint: oklch(0.88 0.06 258);
+    --as-secondary: oklch(0.28 0.008 90);
+    --as-secondary-fg: oklch(0.96 0.005 90);
+    --as-surface: oklch(0.18 0.008 90);
+    --as-surface-raised: oklch(0.22 0.008 90);
+    --as-border: oklch(0.34 0.01 90);
+    --as-fg: oklch(0.96 0.005 90);
+    --as-muted: oklch(0.27 0.008 90);
+    --as-muted-fg: oklch(0.78 0.01 90);
+    --as-success: oklch(0.68 0.13 152);
+    --as-success-fg: oklch(0.14 0.02 152);
+    --as-warning: oklch(0.8 0.13 78);
+    --as-warning-fg: oklch(0.16 0.01 78);
+    --as-danger: oklch(0.7 0.16 27);
+    --as-danger-fg: oklch(0.15 0.01 27);
+    --as-ai: oklch(0.74 0.16 293);
+    --as-ai-fg: oklch(0.15 0.01 293);
+    --as-focus-ring: oklch(0.78 0.12 258);
+    --as-overlay: oklch(0 0 0 / 0.72);
   }
 }
 

@@ -86,7 +86,7 @@ export const ModalTitle = React.forwardRef<
     <DialogPrimitive.Title
       ref={ref}
       data-as="modal-title"
-      className={cn('pr-8 text-lg font-semibold leading-none tracking-tight', className)}
+      className={cn('break-words pr-8 text-lg font-semibold leading-snug tracking-tight', className)}
       {...props}
     />
   )
@@ -100,7 +100,7 @@ export const ModalDescription = React.forwardRef<
     <DialogPrimitive.Description
       ref={ref}
       data-as="modal-description"
-      className={cn('text-sm text-[var(--as-muted-fg)]', className)}
+      className={cn('line-clamp-3 break-words text-sm text-[var(--as-muted-fg)]', className)}
       {...props}
     />
   )

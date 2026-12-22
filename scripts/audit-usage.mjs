@@ -2,6 +2,13 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join, basename } from 'node:path'
 
 const LIBRARY_COMPONENTS = [
+  'DataTable',
+  'ScrollRegion',
+  'Pagination',
+  'Select',
+  'Checkbox',
+  'RadioGroup',
+  'Tabs',
   'AboutCard',
   'AdminUserTable',
   'AdminResourceTable',

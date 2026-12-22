@@ -3,6 +3,7 @@ import { Plus, RotateCcw } from 'lucide-react'
 import { Button } from '../button'
 import { cn } from '../../lib/utils'
 import type { ModelPriceOrigin } from '../model-price-meta'
+import { ScrollRegion } from '../scroll-region'
 
 export type PriceMatch = 'exact' | 'prefix'
 
@@ -117,7 +118,7 @@ export function ModelPriceTable({
 
   return (
     <div className={cn('space-y-2', className)}>
-      <div className="overflow-x-auto rounded-[var(--as-radius-md)] border border-[var(--as-border)]">
+      <ScrollRegion label="Model prices" className="rounded-[var(--as-radius-md)] border border-[var(--as-border)]">
         <table className="w-full text-left text-xs">
           <thead className="border-b border-[var(--as-border)] text-[var(--as-muted-fg)]">
             <tr>
@@ -257,7 +258,7 @@ export function ModelPriceTable({
             )}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
       {onAdd ? (
         <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={onAdd}>
           <Plus className="mr-1 size-3.5" />
