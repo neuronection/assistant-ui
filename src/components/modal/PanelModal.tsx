@@ -8,14 +8,18 @@ import { ModalDescription } from './Modal'
 const panelModalVariants = cva('', {
   variants: {
     size: {
-      sm: 'sm:max-w-md',
-      md: 'sm:max-w-2xl',
-      lg: 'sm:max-w-4xl',
-      xl: 'sm:max-w-6xl',
+      sm: 'sm:max-w-sm',
+      md: 'sm:max-w-md',
+      lg: 'sm:max-w-lg',
+      xl: 'sm:max-w-xl',
+      '2xl': 'sm:max-w-2xl',
+      '3xl': 'sm:max-w-4xl',
+      '4xl': 'sm:max-w-6xl',
     },
   },
+  // Panels default to the wider 2xl width (42rem); explicit names match Modal.
   defaultVariants: {
-    size: 'md',
+    size: '2xl',
   },
 })
 

@@ -395,4 +395,4 @@ popover search and the page search) · `popover` (the shell) · `segmented-tabs`
 actions on the result).
 
 
-Additive API: `FacetChip` supports `kind: 'range'` with min/max inputs; `FilterBar` accepts an `onIntent` callback (`(facetId, optionValue, action)`) for burst-safe option intents. `FilterRail` rail-layout footer `close` is a documented no-op (compact layout closes the sheet).
+Additive API: `FacetChip` supports `kind: 'range'` with min/max inputs; `FilterBar` accepts an `onIntent` callback (`(facetId, optionValue, action)`) for burst-safe option intents. `FilterRail` rail-layout footer `close` calls the optional additive `onClose` callback (default no-op); compact layout closes the sheet and restores focus.

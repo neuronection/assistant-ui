@@ -1305,27 +1305,36 @@ describe('FilterRail', () => {
     expect(screen.getByRole('button', { name: 'Filters (2)' })).toHaveFocus()
   })
 
-  it('renders a function footer in the rail with a callable no-op close', async () => {
+  it('renders a function footer in the rail that invokes the additive onClose callback', async () => {
     const user = userEvent.setup()
     const closeSpy = vi.fn()
-    const { container } = renderRail({
-      footer: (close) => (
-        <button
-          type="button"
-          onClick={() => {
-            closeSpy(close)
-            close()
-          }}
-        >
-          Apply filters
-        </button>
-      ),
-    })
+    const onClose = vi.fn()
+    const { container } = render(
+      <FilterRail
+        layout="rail"
+        title="Filters"
+        activeCount={0}
+        onClear={() => {}}
+        onClose={onClose}
+        footer={(close) => (
+          <button
+            type="button"
+            onClick={() => {
+              closeSpy(close)
+              close()
+            }}
+          >
+            Apply filters
+          </button>
+        )}
+      >{null}</FilterRail>,
+    )
     const footer = container.querySelector('[data-as="filter-rail-footer"]')
     expect(footer).not.toBeNull()
     await user.click(screen.getByRole('button', { name: 'Apply filters' }))
     expect(closeSpy).toHaveBeenCalledTimes(1)
     expect(typeof closeSpy.mock.calls[0]![0]).toBe('function')
+    expect(onClose).toHaveBeenCalledTimes(1)
     expect(container.querySelector('[data-as="filter-rail"]')).toBeInTheDocument()
   })
 
