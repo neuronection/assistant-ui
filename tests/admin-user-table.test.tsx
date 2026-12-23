@@ -193,6 +193,8 @@ describe('AdminUserTable', () => {
     const user = userEvent.setup()
     const { onPatch } = renderTable()
     await user.tab()
+    expect(screen.getByRole('region', { name: 'Users' })).toHaveFocus()
+    await user.tab()
     expect(screen.getAllByRole('button', { name: 'Remove admin' })[0]).toHaveFocus()
     await user.tab()
     expect(screen.getAllByRole('button', { name: 'Deactivate' })[0]).toHaveFocus()

@@ -8,14 +8,18 @@ import { ModalDescription } from './Modal'
 const panelModalVariants = cva('', {
   variants: {
     size: {
-      sm: 'sm:max-w-md',
-      md: 'sm:max-w-2xl',
-      lg: 'sm:max-w-4xl',
-      xl: 'sm:max-w-6xl',
+      sm: 'sm:max-w-sm',
+      md: 'sm:max-w-md',
+      lg: 'sm:max-w-lg',
+      xl: 'sm:max-w-xl',
+      '2xl': 'sm:max-w-2xl',
+      '3xl': 'sm:max-w-4xl',
+      '4xl': 'sm:max-w-6xl',
     },
   },
+  // Panels default to the wider 2xl width (42rem); explicit names match Modal.
   defaultVariants: {
-    size: 'md',
+    size: '2xl',
   },
 })
 
@@ -104,12 +108,12 @@ export const PanelModal = React.forwardRef<
                 {headerIcon}
                 <div className="min-w-0">
                   {title ? (
-                    <DialogPrimitive.Title className="truncate font-semibold text-[var(--as-fg)]">
+                    <DialogPrimitive.Title className="break-words font-semibold leading-snug text-[var(--as-fg)]">
                       {title}
                     </DialogPrimitive.Title>
                   ) : null}
                   {description ? (
-                    <ModalDescription className="truncate text-xs">{description}</ModalDescription>
+                    <ModalDescription className="line-clamp-2 break-words text-xs">{description}</ModalDescription>
                   ) : null}
                 </div>
               </div>

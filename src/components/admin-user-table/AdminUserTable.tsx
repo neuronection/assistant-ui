@@ -5,6 +5,7 @@ import type { LucideIcon } from 'lucide-react'
 import { cn } from '../../lib/utils'
 import { Badge } from '../badge/Badge'
 import { Button } from '../button/Button'
+import { ScrollRegion } from '../scroll-region'
 import { EmptyState } from '../empty-state/EmptyState'
 import { ErrorBanner } from '../error-banner/ErrorBanner'
 import { Input } from '../input/Input'
@@ -242,7 +243,7 @@ export const AdminUserTable = React.forwardRef<HTMLDivElement, AdminUserTablePro
         ) : users.length === 0 ? (
           <EmptyState icon={icons.empty ?? Users} title={labels.empty} compact />
         ) : (
-          <div className="overflow-x-auto rounded-[var(--as-radius)] border border-[var(--as-border)]">
+          <ScrollRegion label={labels.tableCaption} className="rounded-[var(--as-radius)] border border-[var(--as-border)]">
             <table className="w-full text-sm">
               <caption className="sr-only">{labels.tableCaption}</caption>
               <thead className="bg-[var(--as-muted)] text-left">
@@ -378,7 +379,7 @@ export const AdminUserTable = React.forwardRef<HTMLDivElement, AdminUserTablePro
                 })}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
         )}
 
         {resetting ? (

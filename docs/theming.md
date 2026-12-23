@@ -114,3 +114,6 @@ cascade layers. Layered utilities would lose to the *unlayered* preflight of
 a Tailwind 3 app (unlayered CSS always beats layered CSS), silently breaking
 buttons in career/health. The stylesheet is flat: plain class selectors that
 work identically under Tailwind 3, Tailwind 4, or no Tailwind at all.
+
+
+Canonical dark sheet: import `@neuronection/assistant-ui/themes/dark.css` (or rely on the `.dark` / `[data-as-theme="dark"]` rule in `styles.css`). Active nav/tint uses `--as-primary-tint` / `--as-primary-on-tint`, both asserted ≥4.5:1 in light and dark by `tests/tokens-contrast.test.ts`. Typography/target floor adoption remains held under HITL-UX-02 C.

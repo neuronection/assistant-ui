@@ -1,24 +1,29 @@
 import * as React from 'react'
 import { cn } from '../../lib/utils'
+import { ScrollRegion } from '../scroll-region'
 
 export interface TableProps extends React.ComponentProps<'div'> {
   headers: string[]
   rows: React.ReactNode[][]
   /** Rendered as a full-width row when the table is empty. No default. */
   emptyText?: string
+  /** Accessible name for the focusable scroll wrapper. */
+  scrollLabel?: string
+  stickyHeader?: boolean
 }
 
 export const Table = React.forwardRef<HTMLDivElement, TableProps>(
-  function Table({ headers, rows, emptyText, className, ...props }, ref) {
+  function Table({ headers, rows, emptyText, scrollLabel = 'Table', stickyHeader = false, className, ...props }, ref) {
     return (
-      <div
+      <ScrollRegion
         ref={ref}
+        label={scrollLabel}
         data-as="table"
-        className={cn('overflow-x-auto', className)}
+        className={cn(className)}
         {...props}
       >
         <table className="min-w-full divide-y divide-[var(--as-border)]">
-          <thead className="bg-[var(--as-muted)]">
+          <thead className={cn('bg-[var(--as-muted)]', stickyHeader && 'sticky top-0 z-[1]')}>
             <tr>
               {headers.map((header, index) => (
                 <th
@@ -60,7 +65,7 @@ export const Table = React.forwardRef<HTMLDivElement, TableProps>(
             )}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
     )
   },
 )

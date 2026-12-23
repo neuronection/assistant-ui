@@ -393,3 +393,6 @@ facet with `countsState="loading"`, i.e. the same options with no counts.
 popover search and the page search) · `popover` (the shell) · `segmented-tabs`
 / `view-toggle` (choosing *which* filters apply) · `selection-bar` (bulk
 actions on the result).
+
+
+Additive API: `FacetChip` supports `kind: 'range'` with min/max inputs; `FilterBar` accepts an `onIntent` callback (`(facetId, optionValue, action)`) for burst-safe option intents. `FilterRail` rail-layout footer `close` calls the optional additive `onClose` callback (default no-op); compact layout closes the sheet and restores focus.

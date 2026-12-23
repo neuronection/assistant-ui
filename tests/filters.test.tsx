@@ -1305,27 +1305,36 @@ describe('FilterRail', () => {
     expect(screen.getByRole('button', { name: 'Filters (2)' })).toHaveFocus()
   })
 
-  it('renders a function footer in the rail with a callable no-op close', async () => {
+  it('renders a function footer in the rail that invokes the additive onClose callback', async () => {
     const user = userEvent.setup()
     const closeSpy = vi.fn()
-    const { container } = renderRail({
-      footer: (close) => (
-        <button
-          type="button"
-          onClick={() => {
-            closeSpy(close)
-            close()
-          }}
-        >
-          Apply filters
-        </button>
-      ),
-    })
+    const onClose = vi.fn()
+    const { container } = render(
+      <FilterRail
+        layout="rail"
+        title="Filters"
+        activeCount={0}
+        onClear={() => {}}
+        onClose={onClose}
+        footer={(close) => (
+          <button
+            type="button"
+            onClick={() => {
+              closeSpy(close)
+              close()
+            }}
+          >
+            Apply filters
+          </button>
+        )}
+      >{null}</FilterRail>,
+    )
     const footer = container.querySelector('[data-as="filter-rail-footer"]')
     expect(footer).not.toBeNull()
     await user.click(screen.getByRole('button', { name: 'Apply filters' }))
     expect(closeSpy).toHaveBeenCalledTimes(1)
     expect(typeof closeSpy.mock.calls[0]![0]).toBe('function')
+    expect(onClose).toHaveBeenCalledTimes(1)
     expect(container.querySelector('[data-as="filter-rail"]')).toBeInTheDocument()
   })
 
@@ -1364,5 +1373,59 @@ describe('FilterRail', () => {
     await user.click(screen.getByRole('button', { name: 'Filters (2)' }))
     await screen.findByRole('dialog')
     expect(await openStateViolations()).toHaveNoViolations()
+  })
+})
+
+
+describe('FilterBar intent + range facet', () => {
+  it('emits option intents when onIntent is supplied', async () => {
+    const user = userEvent.setup()
+    const onIntent = vi.fn()
+    const { createElement } = await import('react')
+    const { render: r } = await import('@testing-library/react')
+    const { FilterBar } = await import('../src/components/filters')
+    r(
+      createElement(FilterBar, {
+        facets: [
+          {
+            id: 'status',
+            label: 'Status',
+            kind: 'multi',
+            options: [{ value: 'active', label: 'Active' }],
+          },
+        ],
+        values: {},
+        onChange: () => {},
+        onClearAll: () => {},
+        activeCount: 0,
+        onIntent,
+        showActivePills: false,
+      }),
+    )
+    await user.click(screen.getByRole('button', { name: /Status/ }))
+    await user.click(screen.getByRole('checkbox', { name: /Active/ }))
+    expect(onIntent).toHaveBeenCalledWith('status', 'active', 'include')
+  })
+
+  it('renders a range facet with min/max inputs and apply/clear', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const { createElement } = await import('react')
+    const { render: r } = await import('@testing-library/react')
+    const { FacetChip } = await import('../src/components/filters')
+    r(
+      createElement(FacetChip, {
+        facet: { id: 'value', label: 'Value', kind: 'range', min: 0, max: 100, step: 1 },
+        value: { kind: 'range', min: null, max: null },
+        onValueChange: onChange,
+      }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Value' }))
+    await user.type(screen.getByLabelText('Min'), '10')
+    await user.type(screen.getByLabelText('Max'), '20')
+    await user.click(screen.getByRole('button', { name: 'Apply' }))
+    expect(onChange).toHaveBeenCalledWith({ kind: 'range', min: 10, max: 20 })
+    await user.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(onChange).toHaveBeenLastCalledWith({ kind: 'range', min: null, max: null })
   })
 })

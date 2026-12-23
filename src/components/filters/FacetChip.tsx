@@ -31,6 +31,10 @@ export interface FacetChipLabels {
   clear?: string
   /** Accessible name of a per-row menu trigger. */
   optionMenu?: (optionLabel: string) => string
+  min?: string
+  max?: string
+  apply?: string
+  rangeSeparator?: string
 }
 
 interface FacetChipBaseProps
@@ -89,10 +93,10 @@ const TRIGGER_IDLE =
   'border-[var(--as-border)] bg-[var(--as-surface)] text-[var(--as-fg)] hover:border-[color-mix(in_srgb,var(--as-primary)_40%,var(--as-border))]'
 
 const TRIGGER_ACTIVE =
-  'border-[var(--as-primary)] bg-[color-mix(in_srgb,var(--as-primary)_12%,transparent)] text-[var(--as-primary)]'
+  'border-[var(--as-primary-on-tint)] bg-[var(--as-primary-tint)] text-[var(--as-primary-on-tint)]'
 
 const PILL =
-  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[color-mix(in_srgb,var(--as-primary)_12%,transparent)] py-1 pl-2.5 pr-1 text-[11px] font-medium text-[var(--as-primary)]'
+  'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--as-primary-tint)] py-1 pl-2.5 pr-1 text-[11px] font-medium text-[var(--as-primary-on-tint)]'
 
 const PILL_EXCLUDED =
   'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[color-mix(in_srgb,var(--as-danger)_12%,transparent)] py-1 pl-2.5 pr-1 text-[11px] font-medium text-[var(--as-danger)]'
@@ -101,7 +105,7 @@ const ROW_BASE =
   'flex w-full cursor-pointer items-center justify-between gap-3 rounded-[var(--as-radius-sm)] px-3 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--as-focus-ring)]'
 
 const ROW_INCLUDE =
-  'bg-[color-mix(in_srgb,var(--as-primary)_10%,transparent)] font-medium text-[var(--as-primary)]'
+  'bg-[var(--as-primary-tint)] font-medium text-[var(--as-primary-on-tint)]'
 
 const ROW_EXCLUDE =
   'bg-[color-mix(in_srgb,var(--as-danger)_10%,transparent)] font-medium text-[var(--as-danger)]'
@@ -121,6 +125,7 @@ export function filterValueKey(value: string | null): string {
 export function isDefaultValue(value: FilterValue): boolean {
   if (value.kind === 'toggle') return !value.on
   if (value.kind === 'single') return value.value === ''
+  if (value.kind === 'range') return value.min === null && value.max === null
   return value.include.length === 0 && value.exclude.length === 0
 }
 
@@ -128,6 +133,7 @@ export function isDefaultValue(value: FilterValue): boolean {
 export function defaultFilterValue(facet: FilterFacet): FilterValue {
   if (facet.kind === 'toggle') return { kind: 'toggle', on: false }
   if (facet.kind === 'single') return { kind: 'single', value: '' }
+  if (facet.kind === 'range') return { kind: 'range', min: null, max: null }
   return { kind: 'multi', include: [], exclude: [] }
 }
 
@@ -410,6 +416,39 @@ export const FacetChip = React.forwardRef<HTMLDivElement, FacetChipProps>(functi
     else triggerRef.current?.focus()
   }, [value, pills.length])
 
+  if (facet.kind === 'range') {
+    const rangeValue = value.kind === 'range' ? value : { kind: 'range' as const, min: null, max: null }
+    const active = rangeValue.min !== null || rangeValue.max !== null
+    const summary = active
+      ? `${rangeValue.min ?? facet.min ?? ''}${labels?.rangeSeparator ?? '–'}${rangeValue.max ?? facet.max ?? ''}${facet.unit ? ` ${facet.unit}` : ''}`
+      : facet.label
+    return (
+      <div ref={ref} data-as="facet-chip" data-testid={testId} className={cn('inline-flex', className)} {...props}>
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className={cn(TRIGGER_BASE, active ? TRIGGER_ACTIVE : TRIGGER_IDLE)}
+              aria-label={facet.label}
+            >
+              {facet.icon ?? <SlidersHorizontal className="size-4 opacity-70" aria-hidden />}
+              <span>{summary}</span>
+              <ChevronDown className="size-3.5 opacity-70" aria-hidden />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent className="w-64 space-y-3 p-3">
+            <RangeFields
+              facet={facet}
+              value={rangeValue}
+              labels={labels}
+              onApply={(next) => onValueChange?.(next)}
+            />
+          </PopoverContent>
+        </Popover>
+      </div>
+    )
+  }
+
   if (facet.kind === 'toggle') {
     const on = value.kind === 'toggle' ? value.on : false
     return (
@@ -650,3 +689,83 @@ export const FacetChip = React.forwardRef<HTMLDivElement, FacetChipProps>(functi
     </div>
   )
 })
+
+
+function RangeFields({
+  facet,
+  value,
+  labels,
+  onApply,
+}: {
+  facet: FilterFacet
+  value: { kind: 'range'; min: number | null; max: number | null }
+  labels?: FacetChipLabels
+  onApply: (next: FilterValue) => void
+}) {
+  const [min, setMin] = React.useState(value.min === null ? '' : String(value.min))
+  const [max, setMax] = React.useState(value.max === null ? '' : String(value.max))
+  React.useEffect(() => {
+    setMin(value.min === null ? '' : String(value.min))
+    setMax(value.max === null ? '' : String(value.max))
+  }, [value.min, value.max])
+  const parse = (raw: string): number | null => {
+    if (raw.trim() === '') return null
+    const num = Number(raw)
+    return Number.isFinite(num) ? num : null
+  }
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(event) => {
+        event.preventDefault()
+        onApply({ kind: 'range', min: parse(min), max: parse(max) })
+      }}
+    >
+      <div className="grid grid-cols-2 gap-2">
+        <label className="flex flex-col gap-1 text-xs text-[var(--as-muted-fg)]">
+          {labels?.min ?? 'Min'}
+          <input
+            type="number"
+            value={min}
+            min={facet.min}
+            max={facet.max}
+            step={facet.step ?? 1}
+            onChange={(event) => setMin(event.target.value)}
+            className="h-8 w-full rounded-[var(--as-radius-sm)] border border-[var(--as-border)] bg-[var(--as-surface)] px-2 text-sm text-[var(--as-fg)]"
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-xs text-[var(--as-muted-fg)]">
+          {labels?.max ?? 'Max'}
+          <input
+            type="number"
+            value={max}
+            min={facet.min}
+            max={facet.max}
+            step={facet.step ?? 1}
+            onChange={(event) => setMax(event.target.value)}
+            className="h-8 w-full rounded-[var(--as-radius-sm)] border border-[var(--as-border)] bg-[var(--as-surface)] px-2 text-sm text-[var(--as-fg)]"
+          />
+        </label>
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            setMin('')
+            setMax('')
+            onApply({ kind: 'range', min: null, max: null })
+          }}
+          className="rounded-[var(--as-radius-sm)] px-2 py-1 text-xs font-medium text-[var(--as-muted-fg)] hover:text-[var(--as-fg)]"
+        >
+          {labels?.clear ?? 'Clear'}
+        </button>
+        <button
+          type="submit"
+          className="rounded-[var(--as-radius-sm)] bg-[var(--as-primary)] px-3 py-1 text-xs font-semibold text-[var(--as-primary-fg)]"
+        >
+          {labels?.apply ?? 'Apply'}
+        </button>
+      </div>
+    </form>
+  )
+}

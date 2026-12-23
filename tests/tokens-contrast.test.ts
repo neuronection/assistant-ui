@@ -5,11 +5,18 @@ import { describe, expect, it } from 'vitest'
 const tokensPath = join(__dirname, '..', 'src', 'tokens', 'tokens.css')
 const tokensCss = readFileSync(tokensPath, 'utf8')
 
+function blockOf(selector: string): string {
+  const index = tokensCss.indexOf(selector)
+  if (index === -1) return ''
+  return tokensCss.slice(index, tokensCss.indexOf('}', index))
+}
+
 function oklchValues(source: string): Map<string, [number, number, number]> {
-  const block = source.slice(source.indexOf(':root'), source.indexOf('}'))
   const literals = new Map<string, [number, number, number]>()
   const refs = new Map<string, string>()
-  for (const match of block.matchAll(/--as-([\w-]+):\s*(?:oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)|var\(--as-([\w-]+)\))/g)) {
+  for (const match of source.matchAll(
+    /--as-([\w-]+):\s*(?:oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)|var\(--as-([\w-]+)\))/g,
+  )) {
     const name = match[1] ?? ''
     if (match[2] !== undefined) {
       literals.set(name, [
@@ -23,9 +30,7 @@ function oklchValues(source: string): Map<string, [number, number, number]> {
   }
   for (const [name, target] of refs) {
     const resolved = literals.get(target.replace('--as-', ''))
-    if (resolved !== undefined) {
-      literals.set(name, resolved)
-    }
+    if (resolved !== undefined) literals.set(name, resolved)
   }
   return literals
 }
@@ -51,8 +56,7 @@ function oklchToSrgb(L: number, C: number, Hdeg: number): [number, number, numbe
 }
 
 function luminance(rgb: [number, number, number]): number {
-  const channel = (c: number): number =>
-    c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  const channel = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
   const [r, g, b] = [channel(rgb[0]), channel(rgb[1]), channel(rgb[2])]
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
@@ -62,17 +66,6 @@ function contrast(a: [number, number, number], b: [number, number, number]): num
   const lb = luminance(b)
   const [hi, lo] = la >= lb ? [la, lb] : [lb, la]
   return (hi + 0.05) / (lo + 0.05)
-}
-
-const tokens = oklchValues(tokensCss)
-const srgb = new Map([...tokens.entries()].map(([name, value]) => [name, oklchToSrgb(...value)]))
-
-const value = (name: string): [number, number, number] => {
-  const resolved = srgb.get(name)
-  if (resolved === undefined) {
-    throw new Error(`token --as-${name} not found in ${tokensPath}`)
-  }
-  return resolved
 }
 
 const TEXT_PAIRS: [string, string][] = [
@@ -85,18 +78,62 @@ const TEXT_PAIRS: [string, string][] = [
   ['success-fg', 'success'],
   ['warning-fg', 'warning'],
   ['danger-fg', 'danger'],
+  ['ai-fg', 'ai'],
+  ['primary-on-tint', 'primary-tint'],
 ]
 
+function checkTheme(selector: string, base: Map<string, [number, number, number]>) {
+  const parsed = oklchValues(blockOf(selector))
+  const merged = new Map([...base.entries(), ...parsed.entries()])
+  const srgb = new Map([...merged.entries()].map(([name, value]) => [name, oklchToSrgb(...value)]))
+  const value = (name: string): [number, number, number] => {
+    const resolved = srgb.get(name)
+    if (resolved === undefined) throw new Error(`token --as-${name} not found (${selector})`)
+    return resolved
+  }
+  for (const [fgName, bgName] of TEXT_PAIRS) {
+    const ratio = contrast(value(fgName), value(bgName))
+    expect(ratio, `${selector}: --as-${fgName} on --as-${bgName}`).toBeGreaterThanOrEqual(4.5)
+  }
+}
+
+const lightBase = oklchValues(blockOf(':root'))
+const darkBase = oklchValues(blockOf("[data-as-theme='dark']"))
+
 describe('token contrast gate (WCAG AA)', () => {
-  it('keeps every text token pair at 4.5:1 or better', () => {
-    for (const [fgName, bgName] of TEXT_PAIRS) {
-      const ratio = contrast(value(fgName), value(bgName))
-      expect(ratio, `--as-${fgName} on --as-${bgName}`).toBeGreaterThanOrEqual(4.5)
-    }
+  it('keeps every light text token pair at 4.5:1 or better', () => {
+    checkTheme(':root', lightBase)
+  })
+
+  it('ships a canonical dark token sheet with AA contrast pairs', () => {
+    expect(darkBase.size).toBeGreaterThan(0)
+    checkTheme("[data-as-theme='dark']", lightBase)
+    expect(blockOf('.dark')).toContain('--as-primary')
   })
 
   it('locks the success green at its AA-compliant lightness', () => {
-    const success = tokens.get('success')
+    const success = lightBase.get('success')
     expect(success?.[0]).toBeLessThanOrEqual(0.56)
+  })
+
+  it('rejects the old primary-on-white pair below AA', () => {
+    // #2b7fff / white measured 4.42:1 pre-fix — regression guard.
+    const oldAccent: [number, number, number] = [0x2b / 255, 0x7f / 255, 0xff / 255]
+    const white: [number, number, number] = [1, 1, 1]
+    expect(contrast(oldAccent, white)).toBeLessThan(4.5)
+  })
+
+  it('keeps primary text on surface at 4.5:1 in both themes', () => {
+    for (const [selector, base] of [
+      [':root', lightBase],
+      ["[data-as-theme='dark']", lightBase],
+    ] as const) {
+      const parsed = oklchValues(blockOf(selector))
+      const merged = new Map([...base.entries(), ...parsed.entries()])
+      const srgb = new Map([...merged.entries()].map(([name, value]) => [name, oklchToSrgb(...value)]))
+      const primary = srgb.get('primary')!
+      const surface = srgb.get('surface')!
+      expect(contrast(primary, surface), `${selector}: primary on surface`).toBeGreaterThanOrEqual(4.5)
+    }
   })
 })

@@ -30,6 +30,8 @@ export interface FilterBarProps
   /** Controlled “More” disclosure; omit to let the bar own it. */
   showHidden?: boolean
   onShowHiddenChange?: (next: boolean) => void
+  /** Optional intent seam (burst-safe): reports option include/exclude/clear intents. */
+  onIntent?: (facetId: string, optionValue: string | null, action: 'include' | 'exclude' | 'clear') => void
   labels?: FilterBarLabels
 }
 
@@ -46,6 +48,7 @@ export const FilterBar = React.forwardRef<HTMLDivElement, FilterBarProps>(functi
     formatCount,
     showHidden,
     onShowHiddenChange,
+    onIntent,
     labels,
     className,
     ...props
@@ -71,7 +74,12 @@ export const FilterBar = React.forwardRef<HTMLDivElement, FilterBarProps>(functi
       key={facet.id}
       facet={facet}
       value={values[facet.id] ?? defaultFilterValue(facet)}
-      onValueChange={(value) => onChange(facet.id, value)}
+      {...(onIntent
+        ? {
+            onToggleOption: (optionValue: string | null, action: 'include' | 'exclude' | 'clear') =>
+              onIntent(facet.id, optionValue, action),
+          }
+        : { onValueChange: (value: FilterValue) => onChange(facet.id, value) })}
       searchThreshold={searchThreshold}
       showActivePills={showActivePills}
       formatCount={formatCount}

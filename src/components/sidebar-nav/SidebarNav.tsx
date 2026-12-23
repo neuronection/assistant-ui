@@ -86,7 +86,7 @@ const itemButtonClass = (active: boolean, compact: boolean) =>
       ? 'gap-2 px-2.5 py-1.5 text-xs'
       : 'gap-3 px-3 py-2.5 text-sm',
     active
-      ? 'bg-[color-mix(in_srgb,var(--as-primary)_12%,transparent)] font-bold text-[var(--as-primary)]'
+      ? 'bg-[var(--as-primary-tint)] font-bold text-[var(--as-primary-on-tint)]'
       : 'font-medium text-[var(--as-fg)] hover:bg-[var(--as-muted)]',
   )
 

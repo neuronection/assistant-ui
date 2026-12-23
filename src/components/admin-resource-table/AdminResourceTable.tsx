@@ -10,6 +10,7 @@ import { ErrorBanner } from '../error-banner/ErrorBanner'
 import { SearchInput } from '../search-input/SearchInput'
 import { SelectionBar } from '../selection-bar/SelectionBar'
 import { Spinner } from '../spinner/Spinner'
+import { ScrollRegion } from '../scroll-region'
 
 export type AdminResourceSortDirection = 'asc' | 'desc'
 
@@ -371,7 +372,7 @@ export const AdminResourceTable = React.forwardRef<
           />
         )
       ) : (
-        <div className="overflow-x-auto rounded-[var(--as-radius)] border border-[var(--as-border)]">
+        <ScrollRegion label={caption} className="rounded-[var(--as-radius)] border border-[var(--as-border)]">
           <table className="w-full text-sm">
             <caption className="sr-only">{caption}</caption>
             <thead className="bg-[var(--as-muted)] text-start">
@@ -509,7 +510,7 @@ export const AdminResourceTable = React.forwardRef<
               })}
             </tbody>
           </table>
-        </div>
+        </ScrollRegion>
       )}
 
       {onPageChange && total > pageSize ? (

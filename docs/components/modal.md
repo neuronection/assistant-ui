@@ -170,3 +170,15 @@ on Escape. For form-in-modal shells prefer [`FormModal`](./form-modal.md).
 
 [`FormModal`](./form-modal.md), [`ConfirmationModal`](./confirmation-modal.md),
 [`Wizard`](./wizard.md), [`Portal`](./portal.md).
+
+
+Long localized titles/descriptions wrap (`break-words`, `leading-snug`, description `line-clamp-3`) instead of truncating; `PanelModal` headers wrap too.
+
+
+## sizes
+
+`Modal`/`ModalContent` and `PanelModal` share one additive width scale:
+`sm` 24rem, `md` 28rem, `lg` 32rem, `xl` 36rem, `2xl` 42rem, `3xl` 56rem,
+`4xl` 72rem. `ModalContent` defaults to `md`; `PanelModal` defaults to `2xl`
+(a side panel is wider by default) while an explicit name renders the same
+width in both primitives.

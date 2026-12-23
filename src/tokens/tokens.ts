@@ -18,6 +18,8 @@ export const rawTokens = [
 export const semanticTokens = [
   '--as-primary',
   '--as-primary-fg',
+  '--as-primary-tint',
+  '--as-primary-on-tint',
   '--as-secondary',
   '--as-secondary-fg',
   '--as-surface',

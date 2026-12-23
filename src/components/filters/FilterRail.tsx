@@ -28,6 +28,8 @@ export interface FilterRailProps {
   onClear?: () => void
   /** Host search control; rendered under the rail header and in the compact toolbar. */
   search?: React.ReactNode
+  /** Called when a function footer in `rail` layout invokes `close()`. */
+  onClose?: () => void
   /**
    * Replaces the compact sheet footer (and the rail footer slot). A function
    * receives `close`, which closes the compact sheet — a no-op in the rail.
@@ -52,6 +54,7 @@ export const FilterRail = React.forwardRef<HTMLElement, FilterRailProps>(functio
     formatCount,
     onClear,
     search,
+    onClose,
     footer,
     children,
     className,
@@ -73,7 +76,9 @@ export const FilterRail = React.forwardRef<HTMLElement, FilterRailProps>(functio
   const showClear = Boolean(onClear) && (activeCount === undefined || activeCount > 0)
 
   const closeSheet = () => setOpen(false)
-  const closeRail = () => {}
+  const closeRail = () => {
+    onClose?.()
+  }
   const renderFooter = (
     node: React.ReactNode | ((close: () => void) => React.ReactNode),
     close: () => void,
@@ -130,7 +135,7 @@ export const FilterRail = React.forwardRef<HTMLElement, FilterRailProps>(functio
         <PanelModal
           open={open}
           onOpenChange={setOpen}
-          size="sm"
+          size="md"
           title={title}
           closeLabel={labels?.close ?? 'Close'}
           bodyClassName="flex min-h-0 flex-1 flex-col gap-3 p-5 sm:p-6"

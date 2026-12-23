@@ -11,6 +11,12 @@ export interface CommandPaletteProps extends CommandListProps {
   onOpenChange: (open: boolean) => void
   ariaLabel?: string
   closeLabel?: string
+  /** Additional dialog size; additive overrides default `lg`. */
+  size?: 'sm' | 'md' | 'lg' | 'xl'
+  /** Expand to full width/height below the `sm` breakpoint. */
+  fullScreenOnMobile?: boolean
+  header?: React.ReactNode
+  footer?: React.ReactNode
 }
 
 export const CommandPalette = React.forwardRef<HTMLInputElement, CommandPaletteProps>(
@@ -28,7 +34,12 @@ export const CommandPalette = React.forwardRef<HTMLInputElement, CommandPaletteP
       tabBehavior = 'focus',
       ariaLabel = 'Command palette',
       closeLabel = 'Close',
+      size = 'lg',
+      fullScreenOnMobile = false,
+      header,
+      footer,
       className,
+      ...listProps
     },
     ref,
   ) {
@@ -61,11 +72,11 @@ export const CommandPalette = React.forwardRef<HTMLInputElement, CommandPaletteP
     return (
       <Modal open={open} onOpenChange={onOpenChange}>
         <ModalContent
-          size="lg"
+          size={size}
           padding="none"
           closeLabel={closeLabel}
           aria-describedby={undefined}
-          className="overflow-hidden"
+          className={cn('overflow-hidden', fullScreenOnMobile && 'max-sm:h-dvh max-sm:w-screen max-sm:max-w-none max-sm:rounded-none')}
           onCompositionStart={() => {
             composingRef.current = true
           }}
@@ -109,6 +120,7 @@ export const CommandPalette = React.forwardRef<HTMLInputElement, CommandPaletteP
               className,
             )}
           >
+            {header ? <div data-as="command-palette-header">{header}</div> : null}
             <CommandList
               ref={setRefs}
               query={query}
@@ -118,11 +130,13 @@ export const CommandPalette = React.forwardRef<HTMLInputElement, CommandPaletteP
               activeId={activeId}
               onActiveIdChange={onActiveIdChange}
               tabBehavior={tabBehavior}
+              {...listProps}
               onSelect={(item, context) => {
                 onSelect(item, context)
                 onOpenChange(false)
               }}
             />
+            {footer ? <div data-as="command-palette-footer">{footer}</div> : null}
           </div>
         </ModalContent>
       </Modal>

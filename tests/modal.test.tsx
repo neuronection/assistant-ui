@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { axe } from 'jest-axe'
 import {
@@ -250,12 +250,22 @@ describe('PanelModal', () => {
 
   it('size applies the desktop max-width', async () => {
     render(
-      <PanelModal open onOpenChange={() => {}} title="Wide" size="lg">
+      <PanelModal open onOpenChange={() => {}} title="Wide" size="3xl">
         <p>b</p>
       </PanelModal>,
     )
     await screen.findByRole('dialog')
     expect(document.body.querySelector('[data-as="panel-modal"]')).toHaveClass('sm:max-w-4xl')
+    // Same size name maps to the same width as ModalContent.
+    cleanup()
+    render(
+      <Modal defaultOpen>
+        <ModalContent size="3xl">
+          <ModalHeader><ModalTitle>Same scale</ModalTitle></ModalHeader>
+        </ModalContent>
+      </Modal>,
+    )
+    expect(document.body.querySelector('[data-as="modal"]')).toHaveClass('max-w-4xl')
   })
 
   it('open state has no axe violations', async () => {
@@ -293,5 +303,34 @@ describe('overlay positioning (TW3 collision guard)', () => {
     const panel = document.body.querySelector('[data-as="panel-modal"]')!
     expect(panel.className).not.toMatch(/translate/)
     expect(panel.className).toMatch(/sm:m[xy]-auto/)
+  })
+})
+
+
+describe('Modal long localized titles', () => {
+  it('wraps long titles/descriptions without clipping and stays axe-clean', async () => {
+    const user = userEvent.setup()
+    const { container } = render(
+      <Modal>
+        <ModalTrigger asChild>
+          <Button>Open long</Button>
+        </ModalTrigger>
+        <ModalContent>
+          <ModalHeader>
+            <ModalTitle>
+              {'Μια πολύ μακριά τοπικοποιημένη επικεφαλίδα διαλόγου που πρέπει να αναδιπλώνεται σε πολλές γραμμές'}
+            </ModalTitle>
+            <ModalDescription>
+              {'Eine sehr lange lokalisierte Beschreibung, die den Dialog nicht abschneiden darf und umbrechen muss.'}
+            </ModalDescription>
+          </ModalHeader>
+        </ModalContent>
+      </Modal>,
+    )
+    await user.click(screen.getByRole('button', { name: 'Open long' }))
+    const heading = await screen.findByRole('heading')
+    expect(heading.className).toMatch(/break-words/)
+    expect(heading.className).toMatch(/leading-snug/)
+    expect(await axe(container)).toHaveNoViolations()
   })
 })
