@@ -195,11 +195,12 @@ tarball, then restores the app manifest and lockfile. Use dev-link
 server checks — app test suites need the tarball flow (see
 [local-development docs](https://github.com/neuronection/assistant-ui/blob/main/docs/local-development.md)).
 
-## Promotion candidates (HITL-UX-04 E hold)
+## Promotion candidates (HITL-UX-04 A hold)
 
-Per the 2026-12-22 HITL-UX-04 decision (option E), this branch builds and
-verifies the following primitives locally but does **not** promote them as a
-public release until HITL-UX-11 publish approval and second-app confirmation:
+Per the 2026-12-23 HITL-UX-04 decision (option A), the DataTable, labelled
+forms, Tabs, canonical dark tokens and async CommandPalette are approved for
+public API promotion (HITL-UX-11 A CI publish approved 2026-12-23). The
+following remain promotion candidates held until a second app confirms them:
 
 - **Toast** (`UX-LIB-07`): still a promotion candidate; Health continues to use
   its existing toast library until a second app confirms the library API.
