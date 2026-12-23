@@ -1,5 +1,11 @@
 # @neuronection/assistant-ui
 
+## 0.102.1
+
+### Patch Changes
+
+- [#221](https://github.com/neuronection/assistant-ui/pull/221) [`e1aedb8`](https://github.com/neuronection/assistant-ui/commit/e1aedb8e331999a83f7afddbb7eb5a032126a14a) Thanks [@constLiakos](https://github.com/constLiakos)! - Fix the declaration build shard loop so every entry point (including `./user-menu`) emits its `.d.ts` in the published package.
+
 ## 0.102.0
 
 ### Minor Changes
